@@ -16,15 +16,16 @@ async function main() {
   const c = await pedir('/account'), subs = c.subscriptions || [];
   for (const s of subs) {
     const b = Object.keys(s.bookmakers || {});
-    console.log('PLAN', JSON.stringify({ activo: s.is_active, limite: s.request_limit, usadas: s.request_count, deportes: s.sport_ids, casas: b.length, bet365: Object.fromEntries(b.filter((x) => /bet365/i.test(x)).map((x) => [x, s.bookmakers[x]])), dorado: b.filter((x) => /dorado/i.test(x)) }));
+    console.log('PLAN', JSON.stringify({ activo: s.is_active, limite: s.request_limit, usadas: s.request_count, deportes: s.sport_ids, casas: b.length, bet365: Object.fromEntries(b.filter((x) => /bet365/i.test(x)).map((x) => [x, s.bookmakers[x]])), lista: b.slice(0, 60) }));
   }
   const mercados = lista(await pedir('/markets', { language: 'en' })).filter((m) => m.sportId === 11), M = new Map(mercados.map((m) => [String(m.marketId), m]));
   const hoy = new Date(), dia = (n) => new Date(+hoy + n * 864e5).toISOString().slice(0, 10);
   const F = lista(await pedir('/fixtures', { sportId: 11, from: dia(0), to: dia(2) })).filter((f) => /^NBA$/i.test(f.tournamentName || ''));
   console.log('PARTIDOS', F.length, JSON.stringify(F.slice(0, 12).map((f) => [f.fixtureId, f.participant1Name, f.participant2Name, f.startTime, f.hasOdds])));
   const f = F.find((x) => x.hasOdds && new Date(x.startTime) > hoy) || F.find((x) => x.hasOdds); if (!f) return console.log('Ningún partido con cuotas');
-  const o = await pedir('/odds', { fixtureId: f.fixtureId, bookmakers: 'bet365', verbosity: 3, language: 'en' });
-  for (const [casa, b] of Object.entries(o.bookmakerOdds || {})) {
+  const o = await pedir('/odds', { fixtureId: f.fixtureId, verbosity: 3, language: 'en' });
+  console.log('CASAS CON CUOTAS', Object.entries(o.bookmakerOdds || {}).map(([k, b]) => k + ':' + Object.keys(b.markets || {}).length).join(' '));
+  for (const [casa, b] of Object.entries(o.bookmakerOdds || {}).sort((x, y) => (y[0] === 'bet365') - (x[0] === 'bet365') || Object.keys(y[1].markets || {}).length - Object.keys(x[1].markets || {}).length).slice(0, 2)) {
     const G = {};
     for (const [id, m] of Object.entries(b.markets || {})) {
       const x = M.get(id) || {}, k = [x.marketName || '?', x.period, x.marketType, x.playerProp ? 'jugador' : ''].join(' | '), g = (G[k] ??= { ids: 0, ej: [] }); g.ids++;
