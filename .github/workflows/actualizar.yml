@@ -23,7 +23,21 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node motor-nba.test.cjs
-      # Fase 1: agregar aquí "node cuotas-oddspapi.cjs" con el secreto ODDSPAPI_KEY; escribe cuotas.json
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache-cuotas
+          key: cuotas-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: cuotas-
+      - run: node cuotas-oddspapi.cjs
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .cache-cuotas
+          key: cuotas-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        with: { name: cuotas, path: cuotas.json, retention-days: 90 }
       - run: node generar-feed.cjs
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }
