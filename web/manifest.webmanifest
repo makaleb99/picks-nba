@@ -1,0 +1,22 @@
+{
+ "name": "Picks NBA",
+ "short_name": "Picks NBA",
+ "lang": "es",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#14110e",
+ "theme_color": "#cf6219",
+ "icons": [
+  {
+   "src": "icono-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "icono-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

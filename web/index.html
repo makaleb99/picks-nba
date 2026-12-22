@@ -1,6 +1,7 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Picks NBA</title>
 <meta name="claude:search" content="Feed de picks y proyecciones NBA. Al tocar un pick se abre una pantalla con gráfica, línea ajustable y porcentaje de cumplimiento, para jugadores y equipos. Cada tarjeta dice con un color y una frase si un prop de jugador vale la pena, compara lo que paga la casa con lo que debería pagar y muestra los últimos 10 juegos, además de marcadores proyectados de los partidos del día.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icono-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Picks NBA"><meta name="theme-color" content="#cf6219">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#14110e);--ink:light-dark(#1b1613,#f6efe8);--dim:light-dark(#66594f,#b5a89d);--line:light-dark(#e2d8cf,#352d26);--soft:light-dark(#f6efe8,#211b16);--wood:light-dark(#d9691e,#cf6219);--si:light-dark(#b4500d,#f58a3f);--no:light-dark(#b9aea5,#574c43);--ve:light-dark(#0b8a49,#2bb36c);--mal:light-dark(#c4412f,#d9513d);--am:light-dark(#8a5a00,#f0b429);--ro:light-dark(#6b605a,#4a4038)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -155,7 +156,7 @@ function ir(mismo){const h=location.hash.slice(1);if(/^[je]-/.test(h)&&serie(h))
  D=null;previa=['valor','ideas','partidos'].includes(h)?h:'valor';tope=20;feed(previa)}
 for(const v of['valor','ideas','partidos'])$('t-'+v).onclick=()=>{if(location.hash==='#'+v)ir();else location.hash=v};
 addEventListener('hashchange',()=>F&&ir());for(const i of['fp','fm','fl'])$(i).onchange=()=>{tope=20;feed(previa)};$('mas').onclick=()=>{tope+=20;const t=tope;feed(previa);tope=t};
-fetch('feed.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{F=d;
+fetch('feed.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{F=d;
  const f=d.dia?new Date(d.dia+'T12:00:00').toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'}):'sin partidos próximos';$('dia').textContent=`${may(f)}, ${d.partidos.length} partidos`;
  const med=a=>{a=a.filter(Boolean).sort((x,y)=>x-y);return a.length?a[a.length>>1]:null};
  for(const k in d.cq){const un=/-(hcp|gana)-/.test(k),hc=/-hcp-/.test(k);CQ[k]=d.cq[k].flatMap(([L,ov,un1,j,n,fi,ot])=>[['o',0,ov,j],['u',1,un1,1-j]].filter(z=>!un||z[0]==='o').map(([l,i,b,jj])=>{const v=Object.values(ot).map(z=>z[i]).filter(Boolean),q=b||med(v);return q?{L:hc?-L:L,l,q,j:jj,n,firme:!!fi,casa:b?'Bet365':'',nv:v.length,otras:Object.fromEntries(Object.entries(ot).map(([a,z])=>[a,z[i]]))}:null}).filter(Boolean))}
