@@ -1,0 +1,70 @@
+[
+ {
+  "jugador": "Jared McCain",
+  "mercado": "reb",
+  "linea": 3.5,
+  "under": 1.81,
+  "casa": "Captura",
+  "hora": "2026-12-22T05:53:00Z"
+ },
+ {
+  "jugador": "Kenrich Williams",
+  "mercado": "pra",
+  "linea": 16.5,
+  "under": 1.73,
+  "casa": "Captura",
+  "hora": "2026-12-22T05:53:00Z"
+ },
+ {
+  "jugador": "Kenrich Williams",
+  "mercado": "ra",
+  "linea": 7.5,
+  "under": 1.91,
+  "casa": "Captura",
+  "hora": "2026-12-22T05:53:00Z"
+ },
+ {
+  "jugador": "Cooper Flagg",
+  "mercado": "reb",
+  "linea": 6.5,
+  "over": 1.66,
+  "casa": "Captura",
+  "hora": "2026-12-22T05:53:00Z"
+ },
+ {
+  "equipo": "OKC",
+  "mercado": "gana",
+  "etapa": "final",
+  "linea": 0,
+  "over": 1.86,
+  "casa": "Captura",
+  "hora": "2026-12-22T06:25:00Z"
+ },
+ {
+  "equipo": "DAL",
+  "mercado": "hcp",
+  "etapa": "final",
+  "linea": 2.5,
+  "over": 1.75,
+  "casa": "Captura",
+  "hora": "2026-12-22T06:25:00Z"
+ },
+ {
+  "equipo": "OKC",
+  "mercado": "hcp",
+  "etapa": "final",
+  "linea": 2,
+  "over": 1.62,
+  "casa": "Captura",
+  "hora": "2026-12-22T06:25:00Z"
+ },
+ {
+  "equipo": "DAL",
+  "mercado": "gana",
+  "etapa": "final",
+  "linea": 0,
+  "over": 2.16,
+  "casa": "Captura",
+  "hora": "2026-12-22T06:25:00Z"
+ }
+]

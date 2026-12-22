@@ -1,0 +1,139 @@
+// Descarga datos, proyecta los próximos partidos y escribe web/feed.json. Uso: node generar-feed.cjs
+// Opcional: cuotas.json (cuotas decimales; un lado puede faltar)
+//   Jugador: {jugador, mercado, linea, over, under, casa, hora}
+//   Equipo:  {equipo, mercado: 'gana'|'hcp'|'total'|'eq', etapa: 'c1'|'t1'|'final', linea, over, under, casa, hora}; en 'gana' y 'hcp', over = gana o cubre; 'gana' usa linea 0
+'use strict';
+const fs = require('node:fs'), path = require('node:path');
+const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs');
+const BASE = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/';
+const LOCAL = process.env.DATOS_DIR; // carpeta con los CSV ya descargados, para pruebas
+const AHORA = process.env.AHORA ? new Date(process.env.AHORA) : new Date();
+const MARGEN_UN_LADO = 1.06; // margen supuesto cuando solo se conoce un lado de la cuota
+const TITULARES_MIN = 18;
+const CAMPOS = ['pts', 'reb', 'ast', 'stl', 'blk', 'tov', 'fga', 'fgm', 'tpa', 'tpm', 'fta', 'ftm'];
+
+function leerCsv(t) {
+  const filas = []; let f = [], c = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const x = t[i];
+    if (q) { if (x === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; }
+    else if (x === '"') q = true;
+    else if (x === ',') { f.push(c); c = ''; }
+    else if (x === '\n') { f.push(c.replace(/\r$/, '')); filas.push(f); f = []; c = ''; }
+    else c += x;
+  }
+  if (c || f.length) { f.push(c); filas.push(f); }
+  const h = filas.shift();
+  return filas.filter((r) => r.length === h.length).map((r) => Object.fromEntries(h.map((k, i) => [k, r[i]])));
+}
+async function bajar(carpeta, archivo) {
+  if (LOCAL) return leerCsv(fs.readFileSync(path.join(LOCAL, archivo), 'utf8'));
+  const r = await fetch(BASE + carpeta + '/' + archivo);
+  if (!r.ok) throw new Error(`No se pudo descargar ${archivo}: ${r.status}`);
+  return leerCsv(await r.text());
+}
+const diaCR = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Costa_Rica' });
+const semilla = (s) => [...s].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
+const red = (x, d = 3) => +x.toFixed(d);
+const VALOR = {
+  pts: (j) => j.pts, reb: (j) => j.reb, ast: (j) => j.ast, stl: (j) => j.stl, blk: (j) => j.blk, tov: (j) => j.tov,
+  fga: (j) => j.fga, fgm: (j) => j.fgm, t2a: (j) => j.fga - j.tpa, t2m: (j) => j.fgm - j.tpm, tpa: (j) => j.tpa, tpm: (j) => j.tpm,
+  fta: (j) => j.fta, ftm: (j) => j.ftm, pra: (j) => j.pts + j.reb + j.ast, pr: (j) => j.pts + j.reb, pa: (j) => j.pts + j.ast,
+  ra: (j) => j.reb + j.ast, sb: (j) => j.stl + j.blk,
+};
+
+async function main() {
+  const temporada = +diaCR(AHORA).slice(0, 4) + (+diaCR(AHORA).slice(5, 7) >= 9 ? 1 : 0), anios = [temporada - 1, temporada];
+  const jug = [], eq = [];
+  for (const y of anios) {
+    jug.push(...await bajar('espn_nba_player_boxscores', `player_box_${y}.csv`));
+    eq.push(...await bajar('espn_nba_team_boxscores', `team_box_${y}.csv`));
+  }
+  const cal = await bajar('espn_nba_schedules', `nba_schedule_${temporada}.csv`);
+  const calAnt = await bajar('espn_nba_schedules', `nba_schedule_${temporada - 1}.csv`);
+  const sirve = (r) => ['2', '3'].includes(String(parseInt(r.season_type, 10))) && !['STARS', 'STRIPES', 'WORLD'].includes(r.team_abbreviation);
+
+  // Historial de jugadores
+  const hist = new Map(), L = {}, sum = (k, v) => { L[k] = (L[k] || 0) + v; };
+  for (const r of jug.filter((x) => sirve(x) && +x.minutes > 0).sort((a, b) => a.game_date.localeCompare(b.game_date))) {
+    const j = { fecha: r.game_date, eq: r.team_abbreviation, rival: r.opponent_team_abbreviation, casa: r.home_away === 'home',
+      min: +r.minutes, fga: +r.field_goals_attempted, fgm: +r.field_goals_made, tpa: +r.three_point_field_goals_attempted, tpm: +r.three_point_field_goals_made,
+      fta: +r.free_throws_attempted, ftm: +r.free_throws_made, reb: +r.rebounds, ast: +r.assists, stl: +r.steals, blk: +r.blocks, tov: +r.turnovers, pts: +r.points };
+    if (!hist.has(r.athlete_id)) hist.set(r.athlete_id, { nombre: r.athlete_display_name, juegos: [] });
+    hist.get(r.athlete_id).juegos.unshift(j);
+    sum('min', j.min); sum('a2', j.fga - j.tpa); sum('m2', j.fgm - j.tpm); sum('a3', j.tpa); sum('m3', j.tpm);
+    for (const k of ['fta', 'ftm', 'reb', 'ast', 'stl', 'blk', 'tov']) sum(k, j[k]);
+  }
+  const liga = { p2: L.m2 / L.a2, p3: L.m3 / L.a3, ftp: L.ftm / L.fta };
+  for (const k of ['a2', 'a3', 'fta', 'reb', 'ast', 'stl', 'blk', 'tov']) liga[k] = L[k] / L.min;
+
+  // Historial de equipos
+  const g = new Map(), fechasEq = {};
+  for (const r of eq.filter(sirve).sort((a, b) => a.game_date.localeCompare(b.game_date))) {
+    const caja = { fga: +r.field_goals_attempted, fgm: +r.field_goals_made, tpa: +r.three_point_field_goals_attempted, tpm: +r.three_point_field_goals_made,
+      fta: +r.free_throws_attempted, ftm: +r.free_throws_made, oreb: +r.offensive_rebounds, tov: +r.total_turnovers };
+    (fechasEq[r.team_abbreviation] ??= []).unshift(r.game_date);
+    if (!(caja.fga > 40)) continue;
+    if (!g.has(r.game_id)) g.set(r.game_id, { fecha: r.game_date });
+    g.get(r.game_id)[r.team_home_away === 'home' ? 'local' : 'visita'] = { id: r.team_abbreviation, caja };
+  }
+  const previos = [...g.values()].filter((x) => x.local && x.visita);
+  const lg = S.promedioLiga(previos.slice(-1300)), PE = S.perfilesEquipos(previos, lg);
+
+  // Próxima jornada con partidos pendientes
+  const pend = cal.filter((x) => x.status_type_completed.toLowerCase() !== 'true' && new Date(x.date) > AHORA && PE[x.home_abbreviation] && PE[x.away_abbreviation]);
+  pend.sort((a, b) => new Date(a.date) - new Date(b.date));
+  const dia = pend.length ? diaCR(pend[0].date) : null, hoy = pend.filter((x) => diaCR(x.date) === dia);
+  const tabla = (a) => { const t = {}, n = a.length; for (let x = -45.5; x < 290; x++) { let c = 0; for (const v of a) if (v > x) c++; const p = c / n; if (p < 0.06) break; if (p < 0.94) t[x] = red(p); } return t; };
+  const partidos = hoy.map((x) => {
+    const sim = S.simularEnfrentamiento(PE[x.home_abbreviation], PE[x.away_abbreviation], lg, { simulaciones: 5000, semilla: semilla(x.game_id) }), f = S.resumen(sim).etapas, alt = {};
+    for (const e of ['c1', 't1', 'final']) alt[e] = { hcpL: tabla(sim[e].margen), hcpV: tabla(sim[e].margen.map((m) => -m)), total: tabla(sim[e].total), eqL: tabla(sim[e].local), eqV: tabla(sim[e].visita) };
+    return { id: x.game_id, hora: new Date(x.date).toISOString(), local: x.home_abbreviation, visita: x.away_abbreviation, pl: Math.round(f.final.local), pv: Math.round(f.final.visita), ganaLocal: red(f.final.ganaLocal), alt };
+  });
+
+  // Partidos jugados por equipo, con acumulado a 1C, 1T y final
+  const equipos = {}, val = (x) => [...String(x).matchAll(/'value': ([\d.]+)/g)].map((m) => +m[1]);
+  for (const x of [...cal, ...calAnt].filter((y) => y.status_type_completed.toLowerCase() === 'true' && [2, 3].includes(parseInt(y.season_type, 10))).sort((a, b) => new Date(b.date) - new Date(a.date))) {
+    const h = val(x.home_linescores), v = val(x.away_linescores); if (h.length < 4 || v.length < 4) continue;
+    const ac = (q) => [q[0], q[0] + q[1], q.reduce((a, b) => a + b, 0)], f = diaCR(x.date);
+    (equipos[x.home_abbreviation] ??= []).push([f, x.away_abbreviation, 1, ac(h), ac(v)]);
+    (equipos[x.away_abbreviation] ??= []).push([f, x.home_abbreviation, 0, ac(v), ac(h)]);
+  }
+  // Lo que cada equipo permite por partido (contexto; no entra en la probabilidad)
+  const perm = {}, inicio = `${temporada - 1}-09-01`;
+  for (const h of hist.values()) for (const j of h.juegos) if (j.fecha >= inicio) { const o = (perm[j.rival] ??= { d: new Set() }); o.d.add(j.fecha); for (const k in VALOR) o[k] = (o[k] || 0) + VALOR[k](j); }
+  const permite = {}, rivalDe = Object.fromEntries(partidos.flatMap((p) => [[p.local, p.visita], [p.visita, p.local]]));
+  for (const k in VALOR) Object.entries(perm).map(([e, o]) => [e, o[k] / o.d.size]).sort((a, b) => b[1] - a[1]).forEach(([e, x], i) => { (permite[e] ??= {})[k] = [red(x, 1), i + 1]; });
+
+  let cuotas = []; try { cuotas = JSON.parse(fs.readFileSync(path.join(__dirname, 'cuotas.json'), 'utf8')); } catch { /* sin cuotas todavía */ }
+  const props = [], jugadores = {}, w = M.CONFIG.pesoModelo;
+  for (const [id, h] of hist) {
+    const u = h.juegos[0], p = partidos.find((x) => x.local === u.eq || x.visita === u.eq);
+    if (!p || !fechasEq[u.eq].slice(0, 2).includes(u.fecha)) continue; // no jugó en los últimos 2 del equipo
+    const pf = M.perfilJugador(h.juegos.slice(0, 82), liga); if (!pf || pf.min < TITULARES_MIN) continue;
+    const casa = p.local === u.eq, rival = casa ? p.visita : p.local;
+    const sim = M.simularJugador(pf, {}, semilla(id + p.id));
+    const ver = h.juegos.filter((g, n) => n < 20 || g.fecha >= inicio || g.rival === rival);
+    jugadores[id] = { n: h.nombre, eq: u.eq, rival, casa, partido: p.id, min: red(pf.min, 1), j: ver.map((g) => [g.fecha, g.rival, g.casa ? 1 : 0, Math.round(g.min), ...CAMPOS.map((c) => g[c])]) };
+    for (const [k, v] of Object.entries(VALOR)) {
+      const u10 = h.juegos.slice(0, 10).map(v), alt = {}, linea = Math.floor(u10.reduce((a, b) => a + b, 0) / u10.length) + 0.5, ref = M.probabilidades(sim[k], linea).over;
+      for (let x = 0.5; x < 80; x++) { const o = M.calibrar(M.probabilidades(sim[k], x).over, k, ref); if (o < 0.06) break; if (o < 0.94) alt[x] = red(o); }
+      const cs = cuotas.filter((c) => c.jugador === h.nombre && c.mercado === k).map((c) => {
+        const o = M.calibrar(M.probabilidades(sim[k], c.linea).over, k, ref), dos = c.over && c.under, r = { ...c, ladoUnico: !dos, lados: {} };
+        for (const [lado, q, pm] of [['over', c.over, o], ['under', c.under, 1 - o]]) if (q) {
+          const mk = dos ? (1 / q) / (1 / c.over + 1 / c.under) : 1 / q / MARGEN_UN_LADO, fin = w * pm + (1 - w) * mk;
+          r.lados[lado] = { modelo: red(pm), mercado: red(mk), final: red(fin), ev: red(fin * q - 1), revisar: Math.abs(pm - mk) > 0.15 };
+        }
+        return r;
+      });
+      props.push({ id, m: k, linea, alt, cuotas: cs });
+    }
+  }
+  const hasta = previos.at(-1).fecha;
+  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, jugadores, props, cuotasEquipo: cuotas.filter((c) => c.equipo) };
+  if (partidos.length && !props.length) throw new Error('Hay partidos pero ninguna proyección: no se publica');
+  fs.mkdirSync(path.join(__dirname, 'web'), { recursive: true });
+  fs.writeFileSync(path.join(__dirname, 'web', 'feed.json'), JSON.stringify(out));
+  console.log(`Jornada ${dia}: ${partidos.length} partidos, ${props.length} proyecciones, datos hasta ${hasta}`);
+}
+main().catch((e) => { console.error(e.message); process.exit(1); });

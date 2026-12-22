@@ -1,0 +1,221 @@
+# Plan: app de análisis NBA para iPhone
+
+Instrucciones para Claude Code. Lee este archivo completo antes de cada fase.
+Es un proyecto nuevo, sin código anterior. Pregunta a Mario el nombre de la app en la Fase 1.
+
+## Objetivo
+
+App para iPhone, sin costo, que simula partidos de la NBA, muestra tendencias y busca valor en props de jugador y mercados de equipo. Uso personal.
+
+**Dos requisitos centrales de Mario:**
+1. **Automático.** Estadísticas, cuotas, proyecciones y picks se actualizan solos. Mario no ejecuta nada ni carga archivos.
+2. **La app entrega los picks.** Al abrirla se ve el feed de valor ya ordenado. Buscar jugadores o escribir cuotas es un complemento, nunca el camino principal.
+
+## Lo que ya está hecho
+
+| Archivo | Qué hace |
+|---|---|
+| `generar-feed.cjs` | Descarga estadísticas y calendario, proyecta la próxima jornada, evalúa las cuotas y escribe `web/feed.json` |
+| `web/index.html` | App con Picks, Ideas y Partidos. Lee `feed.json` |
+| `.github/workflows/actualizar.yml` | Ejecuta todo 4 veces al día y publica. Revisa que las versiones de las acciones sigan vigentes |
+| `cuotas.ejemplo.json` | Formato que debe producir el conector de cuotas |
+
+Probado con datos ya descargados y con la jornada del 22-dic-2026. **Falta** probar la tarea dentro de GitHub y crear el conector de cuotas `cuotas-oddspapi.cjs`, que escribe `cuotas.json`. Sin cuotas no hay picks de valor, solo proyecciones.
+
+### Reglas del feed
+- Orden por valor esperado, no por racha. Una racha de 9 de 10 suele estar ya descontada en la cuota.
+- Mostrar solo los que pasan todos los filtros. Si no hay, decirlo; nunca rellenar.
+- Agrupar mercados relacionados del mismo jugador para que no ocupen todo el feed.
+- Cada pick: jugador, línea, casa, cuota, valor, probabilidad, barras de 10 juegos, tendencias (últimos juegos, rival, sede) y hora de la cuota.
+- Con un solo lado de la cuota se supone un margen de 6%. Con ambos lados se calcula el real: es lo preferible.
+- Un pick desaparece si la cuota envejece, la línea se mueve o el jugador queda en duda.
+- **Lenguaje sencillo, pedido por Mario.** Cada tarjeta abre con un veredicto de color y texto: "Hay valor" (verde), "Casi, pero no alcanza" (amarillo), "No vale la pena" (gris), "Revisar noticias" o "Falta la cuota". Luego compara "Paga" con "Debe pagar". Nada de "EV" ni porcentajes de valor en la tarjeta; el detalle explica en una frase y en colones por cada ₡1,000.
+- **Pantalla de detalle** (jugador y equipo), basada en lo que Mario usa en Props.Cash y LineMate: mercado, línea con − y +, lado, cuota, gráfica de juegos contra la línea, % cumplido en 5, 10, 20, temporada y contra el rival, y filtro de sede. El veredicto siempre va arriba.
+- Totales, puntos de equipo y todo el 1C nunca dicen "Hay valor" hasta aprobar la Fase 5: dicen "No te fíes todavía".
+- Siguiente mejora: tabla Bet365 / DoradoBet con línea y cuota de cada lado, cuando el conector funcione.
+- **Vista de partido, pedida por Mario:** al tocar un partido se ve una sola lista con las mejores líneas de ambos equipos (Ganador, hándicap, total, puntos de equipo; final, 1T y 1C) y otra de Jugadores. No obligar a elegir equipo. Con cuota se ordena por valor; sin cuota, por la línea con cerca de 60% de probabilidad y mejor tendencia, siempre bajo "Busca estas en tu casa".
+- **Principales y alternas, pedido por Mario:** Principales pagan 1.50 o más; Alternas, de 1.30 a 1.50. El selector está en Picks, Ideas y cada partido. El conector debe traer también las líneas alternas de Bet365 si la fuente las ofrece; `cuotas.json` admite varias líneas por mercado.
+- Sin cuota, "Pagaría" es una estimación: 1 / (probabilidad x 1.06). Nunca presentarla como cuota real.
+- Con la mezcla 35/65, el mínimo de 3% y el límite de 15 puntos, una alterna de 1.30 a 1.50 no puede salir "Hay valor"; lo máximo es "Casi". No aflojes esas reglas para llenar la lista: revísalas en la Fase 5 con cuotas reales de ambos lados.
+- Diseño propio: no copiar la apariencia, logos ni fotos de otras apps.
+
+## Cómo trabajar con Mario
+
+- Es analista de datos (Power BI, Tableau, Excel), pero no programa. Explica en español, con pasos numerados y sin jerga.
+- Haz tú todo el trabajo técnico. Si él debe tocar algo, indícale botón por botón.
+- Una sola fase a la vez. Al terminar: ejecuta las pruebas, resume qué cambió, dile qué revisar y detente hasta que apruebe.
+- Si algo exige pagar, dilo y propone una alternativa gratuita.
+
+## Reglas que no se negocian
+
+1. **Nunca inventar datos.** Si falta algo, la app muestra "Sin datos".
+2. **Sin fuga de información.** Cada proyección usa solo datos anteriores al partido.
+3. **Las claves van en los secretos de GitHub.** Nunca en el código, en los JSON publicados ni en los registros. El repositorio es público.
+4. **La palabra "valor" se gana.** Hasta aprobar la Fase 5, todo dice "En prueba".
+5. **Mostrar siempre** probabilidad, tamaño de muestra y hora de actualización. Nada de "apuesta segura".
+6. Fechas en `America/Costa_Rica`. El calendario viene en UTC: conviértelo.
+
+## Arquitectura (sin servidor)
+
+```
+GitHub Actions, varias veces al día
+  1. Descarga estadísticas, calendario y cuotas
+  2. Ejecuta motor-nba.cjs y simulador-partido.cjs
+  3. Publica archivos JSON
+        |
+GitHub Pages sirve la app (HTML, CSS y JavaScript)
+        |
+iPhone: app web instalada en la pantalla de inicio
+```
+
+GitHub Pages gratuito exige repositorio público. En repositorios públicos GitHub Actions no cobra los equipos estándar.
+
+## Datos
+
+### Estadísticas: SportsDataverse (gratis, sin clave)
+
+Base: `https://github.com/sportsdataverse/sportsdataverse-data/releases/download/`
+
+| Contenido | Archivo |
+|---|---|
+| Jugadores | `espn_nba_player_boxscores/player_box_2027.csv` |
+| Equipos | `espn_nba_team_boxscores/team_box_2027.csv` |
+| Calendario | `espn_nba_schedules/nba_schedule_2027.csv` |
+
+El año es el de cierre: 2027 significa temporada 2026-27. Existe también 2026.
+
+Comprobado el 21-dic-2026: 425 partidos, hasta el 20 de diciembre, sin duplicados; la suma de puntos de los jugadores coincide con el marcador en todos.
+
+Cuidados:
+- Usar `season_type` 2 (temporada regular) y 3 (playoffs). El 5 aparece aparte: exclúyelo.
+- Excluir los equipos del Juego de Estrellas: STARS, STRIPES y WORLD.
+- Contar solo jugadores con `minutes` mayor que 0.
+- Algunas filas de equipo no traen estadísticas: omítelas en los ratings.
+- La columna `sc_poss` no son posesiones completas. Calcular: `FGA + 0.44*FTA - rebotes ofensivos + total_turnovers`, y promediar ambos equipos.
+- Es una fuente comunitaria. Si no se actualiza en 36 horas, la app debe avisar en pantalla.
+- No usar stats.nba.com ni `nba_api` desde GitHub: bloquea servidores en la nube.
+
+### Marcador por cuarto
+
+Está en el calendario: `home_linescores` y `away_linescores` (texto con `'period'` y `'value'`). Comprobado en 1,740 partidos: la suma de los cuartos coincide con el marcador final. Los datos de jugador son por partido completo. Los props de jugador del 1C se podrían derivar del jugada a jugada (`espn_nba_pbp/play_by_play_2027.parquet`); evalúalo en la Fase 2 y no los ofrezcas antes de probarlos.
+
+### Cuotas: Bet365 por OddsPapi, DoradoBet a mano
+
+- **Bet365:** OddsPapi (oddspapi.io) la incluye con props de jugador. El plan gratuito anuncia 250 consultas al mes. En la Fase 1 verifica con `GET /v4/account` que la clave gratuita permita `bet365`, y con un partido real qué mercados de la lista trae. No des por hecho ninguno.
+- Presupuesto: máximo 8 consultas al día. Guarda cada respuesta completa con su hora y detente antes de agotar el mes.
+- The Odds API no sirve aquí: solo cubre Bet365 de Australia, en planes de pago y sin NBA.
+- **DoradoBet:** no aparece en ninguna de las dos fuentes. Se escribe a mano. No intentes extraerla de su sitio web.
+- **Entrada manual para ambas casas:** mercado, etapa, línea y cuota de cada lado. La app muestra Bet365 y DoradoBet juntas y señala cuál paga mejor.
+- Si solo se conoce un lado de la cuota, no se puede quitar el margen exacto: muestra la probabilidad del modelo y la que exige la cuota, sin marcar valor.
+
+### Lesiones
+
+No hay fuente gratuita confirmada. En la Fase 1 busca una; mientras tanto, la app permite marcar "No juega" o cambiar los minutos a mano y recalcula.
+
+## Mercados
+
+**Equipo**, en 1er cuarto (1C), 1er tiempo (1T) y final: ganador, hándicap, total y puntos por equipo.
+
+**Jugador** (claves de `MERCADOS` en `motor-nba.cjs`):
+
+| Clave | Mercado | Clave | Mercado |
+|---|---|---|---|
+| pts, reb, ast | Puntos, rebotes, asistencias | fga, fgm | Tiros de campo intentados, hechos |
+| stl, blk, tov | Robos, bloqueos, pérdidas | t2a, t2m | Tiros de 2 intentados, hechos |
+| pra | PTS+REB+ASI | tpa, tpm | Triples intentados, hechos |
+| pr, pa, ra | PTS+REB, PTS+ASI, ASI+REB | fta, ftm | Libres intentados, hechos |
+| sb | ROB+BLO | | |
+
+## El modelo
+
+Tres archivos: `motor-nba.cjs` (jugadores y valor), `simulador-partido.cjs` (enfrentamientos) y `motor-nba.test.cjs` (pruebas de ambos). Úsalos como base; no los reescribas desde cero.
+
+### Enfrentamientos
+- Simula cada posesión: pérdida, tiro de 2, triple, tiros libres, rebote ofensivo y segunda oportunidad.
+- Usa ritmo, pérdidas, libres, selección de tiro, acierto de 2, de 3 y de libres, y rebote ofensivo; en ataque y en defensa, corregidos por rival, con más peso a lo reciente. Incluye localía y prórroga.
+- 1C, 1T y final salen de la misma simulación, así que son coherentes entre sí.
+- El usuario elige 1,000, 5,000, 10,000 o 25,000 simulaciones. Corre en el teléfono; 5,000 tardan alrededor de una décima de segundo en computadora.
+- Muestra márgenes y zonas de marcador (110-119 / 100-109). Un marcador exacto rara vez supera 0.3%: enséñalo como curiosidad.
+- Más simulaciones reducen el ruido, no los errores del modelo. No presentes 25,000 como "más acertado".
+- `ratingsEquipos` y `simularPartido` de `motor-nba.cjs` son la versión simple: consérvalos como referencia que el simulador debe igualar o superar.
+
+### Jugadores
+- Proyecta minutos (más peso a lo reciente) y producción por minuto (memoria más larga), y simula 10,000 partidos. Todos los combos salen de la misma simulación. Pasar siempre la probabilidad por `calibrar(p, mercado, pRef)` antes de mostrarla o calcular valor.
+
+### Valor
+- Quita el margen de la casa, mezcla 35% modelo y 65% mercado, y calcula `EV = (1 - push) x (probabilidad x cuota - 1)`.
+- Marca valor solo si EV >= 3%, hay 15 juegos o más, el jugador no está en duda y la cuota tiene menos de 3 horas.
+- Si modelo y mercado difieren más de 15 puntos, mostrar "Revisar": casi siempre falta una noticia.
+- Varios mercados del mismo jugador o partido están relacionados: agrúpalos y no los cuentes como oportunidades independientes.
+- Tendencias (últimos 5, 10, 20, temporada, local o visita, contra el rival) son contexto y no se suman a la probabilidad.
+
+### Resultados de partida
+
+Ajustado con 2025-26 y evaluado con 2026-27 hasta el 20 de diciembre, usando solo datos anteriores a cada partido.
+
+**Enfrentamientos**, 425 partidos. Error medio en puntos; la referencia es decir siempre el promedio de la temporada.
+
+| Etapa | Hándicap: modelo | Referencia | Total: modelo | Referencia |
+|---|---|---|---|---|
+| 1C | 6.97 | 7.07 | 6.65 | **6.49** |
+| 1T | 8.94 | 9.43 | 9.33 | 9.39 |
+| Final | 11.23 | 12.23 | 14.77 | 14.81 |
+
+Acierta 63.1% de los ganadores. El rango que debe contener el 80% de los resultados contiene entre 78% y 84%.
+
+**Jugadores**, 6,078 casos. En los 19 mercados supera al promedio de 10 juegos (RMSE) y al porcentaje de aciertos en 10 juegos (Brier). Las líneas de la prueba son simuladas, **no cuotas reales**. Muestra:
+
+| Mercado | RMSE modelo | RMSE promedio 10 | Brier modelo | Brier 10 juegos |
+|---|---|---|---|---|
+| Puntos | 6.55 | 6.66 | 0.241 | 0.256 |
+| Rebotes | 2.58 | 2.66 | 0.236 | 0.254 |
+| Asistencias | 2.01 | 2.07 | 0.233 | 0.249 |
+| Robos | 1.01 | 1.04 | 0.222 | 0.238 |
+| Bloqueos | 0.77 | 0.80 | 0.194 | 0.208 |
+| Pérdidas | 1.32 | 1.36 | 0.231 | 0.249 |
+| Triples hechos | 1.35 | 1.39 | 0.216 | 0.230 |
+| Tiros intentados | 3.89 | 3.94 | 0.241 | 0.257 |
+| PRA | 8.35 | 8.49 | 0.245 | 0.255 |
+
+### Problemas conocidos, por resolver en la Fase 2
+- Totales: no aportan sobre el promedio, y en 1C son peores. Proyecta 1.5 a 1.7 puntos de más.
+- Prórrogas: simula 2.4% y ocurre cerca de 4%.
+- Jugadores: proyecta de más en puntos (+0.7) y PRA (+0.9), sin corregir todavía. La exageración en los extremos ya se corrige con `calibrar`, que sirve para principales y alternas. En 2026-27, con unas 27,000 líneas de 63% a 73%, decía 67.8% y ocurrió 67.9%. Con la primera versión, en 2026-27, los picks de puntos con 60% o más decían 64% y ocurrió 65.7% (antes decían 68.2%).
+- Falta usar: rival y ritmo para jugadores, descanso y noches consecutivas, viajes, bajas. Agrega cada factor solo si mejora la prueba.
+
+## Fases
+
+Varias piezas ya existen: revísalas, pruébalas y complétalas; no las rehagas.
+
+### Fase 1. Datos
+Activar GitHub Pages con la tarea automática, crear el conector de Bet365, probarlo con una jornada real y agregar validaciones. Empieza a guardar cuotas con su hora desde ya: ese historial no se recupera después.
+**Mario:** crea la clave gratuita de OddsPapi y la guarda como secreto `ODDSPAPI_KEY`; compara 5 box scores con NBA.com.
+**Listo cuando:** los 5 coinciden y repetir la descarga no duplica nada.
+
+### Fase 2. Modelo
+Conecta el motor, reproduce las tablas anteriores y corrige los problemas conocidos. Agrega un ajuste a la vez y consérvalo solo si mejora 2025-26; confirma al final con 2026-27.
+**Mario:** revisa 10 proyecciones de jugadores que conozca y señala las que no tengan sentido.
+**Listo cuando:** iguala o mejora las tablas y hay proyecciones para los partidos del día.
+
+### Fase 3. Pantallas
+- **Hoy:** partidos con marcador proyectado, hándicap y total.
+- **Enfrentamiento:** cualquier par de equipos, número de simulaciones, etapa (1C, 1T, final), márgenes, zonas de marcador y ajuste por bajas.
+- **Jugador:** estadística, línea y minutos ajustables, probabilidad, distribución, últimos 10 y tendencias.
+- **Valor:** lista por EV. Vacía es normal: "Hoy no hay valor".
+- **Mi línea:** entrada manual para Bet365 y DoradoBet.
+
+Primero muestra a Mario 2 o 3 propuestas visuales con imágenes. Diseño para 375 px, áreas táctiles de 44 px y modo oscuro.
+**Mario:** elige la propuesta y prueba en su iPhone.
+
+### Fase 4. Instalación en iPhone
+App web instalable: manifiesto, icono, pantalla completa y última información disponible sin conexión.
+**Mario:** Safari > Compartir > Agregar a inicio.
+**Listo cuando:** abre desde el icono, sin barra del navegador.
+
+### Fase 5. Prueba contra el mercado
+Registra automáticamente cada pronóstico, su cuota, la última cuota capturada antes del partido y el resultado.
+**Se aprueba por mercado y etapa cuando:** hay 300 pronósticos o más con cuota real, la calibración se desvía menos de 3 puntos en los tramos con muestra suficiente y el Brier iguala o supera al del mercado sin margen.
+**Mario:** no cambia los criterios a mitad de camino. Lo que no aprueba sigue "En prueba".
+
+### Fase 6. Seguimiento
+Panel "¿Cómo va el modelo?" con acierto, calibración y comparación con la última cuota capturada. Aviso si la calidad cae.

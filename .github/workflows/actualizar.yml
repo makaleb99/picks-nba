@@ -1,0 +1,31 @@
+name: Actualizar picks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['web/**', '*.cjs', '!diagnostico-cuotas.cjs', '.github/workflows/actualizar.yml']
+  schedule: # horas en UTC; Costa Rica es UTC-6: 7:17, 11:17, 15:17 y 17:17
+    - cron: '17 13,17,21,23 * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: picks
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.p.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node motor-nba.test.cjs
+      # Fase 1: agregar aquí "node cuotas-oddspapi.cjs" con el secreto ODDSPAPI_KEY; escribe cuotas.json
+      - run: node generar-feed.cjs
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web }
+      - id: p
+        uses: actions/deploy-pages@v4
