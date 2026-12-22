@@ -16,11 +16,11 @@ App para iPhone, sin costo, que simula partidos de la NBA, muestra tendencias y 
 | Archivo | Qué hace |
 |---|---|
 | `generar-feed.cjs` | Descarga estadísticas y calendario, proyecta la próxima jornada, evalúa las cuotas y escribe `web/feed.json` |
-| `web/index.html` | App con Picks, Ideas y Partidos. Lee `feed.json` |
+| `web/index.html` | App con Picks, Probables y Partidos. Lee `feed.json` |
 | `.github/workflows/actualizar.yml` | Ejecuta todo 4 veces al día y publica. Revisa que las versiones de las acciones sigan vigentes |
-| `cuotas.ejemplo.json` | Formato que debe producir el conector de cuotas |
+| `cuotas-oddspapi.cjs` | Descarga cuotas, calcula el precio justo y escribe `cuotas.json` |
 
-Probado con datos ya descargados y con la jornada del 22-dic-2026. **Falta** probar la tarea dentro de GitHub y crear el conector de cuotas `cuotas-oddspapi.cjs`, que escribe `cuotas.json`. Sin cuotas no hay picks de valor, solo proyecciones.
+Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya corre en GitHub y publica en https://makaleb99.github.io/picks-nba/. La Fase 1 está casi completa: falta que Mario compare 5 box scores con NBA.com.
 
 ### Reglas del feed
 - Orden por valor esperado, no por racha. Una racha de 9 de 10 suele estar ya descontada en la cuota.
@@ -34,9 +34,12 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. **Falta** pro
 - Totales, puntos de equipo y todo el 1C nunca dicen "Hay valor" hasta aprobar la Fase 5: dicen "No te fíes todavía".
 - Siguiente mejora: tabla Bet365 / DoradoBet con línea y cuota de cada lado, cuando el conector funcione.
 - **Vista de partido, pedida por Mario:** al tocar un partido se ve una sola lista con las mejores líneas de ambos equipos (Ganador, hándicap, total, puntos de equipo; final, 1T y 1C) y otra de Jugadores. No obligar a elegir equipo. Con cuota se ordena por valor; sin cuota, por la línea con cerca de 60% de probabilidad y mejor tendencia, siempre bajo "Busca estas en tu casa".
-- **Principales y alternas, pedido por Mario:** Principales pagan 1.50 o más; Alternas, de 1.30 a 1.50. El selector está en Picks, Ideas y cada partido. El conector debe traer también las líneas alternas de Bet365 si la fuente las ofrece; `cuotas.json` admite varias líneas por mercado.
+- **Principales y alternas, pedido por Mario:** Principales pagan 1.50 o más; Alternas, de 1.30 a 1.50. El selector está en Picks, Probables y cada partido. El conector debe traer también las líneas alternas de Bet365 si la fuente las ofrece; `cuotas.json` admite varias líneas por mercado.
 - Sin cuota, "Pagaría" es una estimación: 1 / (probabilidad x 1.06). Nunca presentarla como cuota real.
 - Con la mezcla 35/65, el mínimo de 3% y el límite de 15 puntos, una alterna de 1.30 a 1.50 no puede salir "Hay valor"; lo máximo es "Casi". No aflojes esas reglas para llenar la lista: revísalas en la Fase 5 con cuotas reales de ambos lados.
+- "Hay valor" exige precio de mercado firme, cuota de hasta 3.00, mercado probado (ganador, hándicap 1T y final, jugadores) y valor >= 3% con 35% modelo + 65% precio justo. Un pick por jugador y uno por partido.
+- "Revisar noticias" si el modelo difiere 15 puntos del mercado o la cuota supera 6% el precio justo.
+- Se revisan miles de cuotas, así que las mejores siempre se verán algo mejores de lo que son. Mide eso en la Fase 5 con el registro que guarda cada ejecución (90 días; expórtalo antes de que venza).
 - Diseño propio: no copiar la apariencia, logos ni fotos de otras apps.
 
 ## Cómo trabajar con Mario
@@ -99,14 +102,15 @@ Cuidados:
 
 Está en el calendario: `home_linescores` y `away_linescores` (texto con `'period'` y `'value'`). Comprobado en 1,740 partidos: la suma de los cuartos coincide con el marcador final. Los datos de jugador son por partido completo. Los props de jugador del 1C se podrían derivar del jugada a jugada (`espn_nba_pbp/play_by_play_2027.parquet`); evalúalo en la Fase 2 y no los ofrezcas antes de probarlos.
 
-### Cuotas: Bet365 por OddsPapi, DoradoBet a mano
+### Cuotas: OddsPapi (funcionando)
 
-- **Bet365:** OddsPapi (oddspapi.io) la incluye con props de jugador. El plan gratuito anuncia 250 consultas al mes. En la Fase 1 verifica con `GET /v4/account` que la clave gratuita permita `bet365`, y con un partido real qué mercados de la lista trae. No des por hecho ninguno.
-- Presupuesto: máximo 8 consultas al día. Guarda cada respuesta completa con su hora y detente antes de agotar el mes.
-- The Odds API no sirve aquí: solo cubre Bet365 de Australia, en planes de pago y sin NBA.
-- **DoradoBet:** no aparece en ninguna de las dos fuentes. Se escribe a mano. No intentes extraerla de su sitio web.
-- **Entrada manual para ambas casas:** mercado, etapa, línea y cuota de cada lado. La app muestra Bet365 y DoradoBet juntas y señala cuál paga mejor.
-- Si solo se conoce un lado de la cuota, no se puede quitar el margen exacto: muestra la probabilidad del modelo y la que exige la cuota, sin marcar valor.
+- `cuotas-oddspapi.cjs` usa el secreto `ODDSPAPI_KEY`. Plan gratuito: 250 consultas al mes; `/account` no gasta. Cada partido gasta 1 y trae más de 300 casas. El script reparte el cupo y guarda todo en `.cache-cuotas/`.
+- Comprobado el 22-dic-2026: 3 partidos, 4,099 líneas, 1,366 con precio de Bet365.
+- Bet365 trae, en props, casi solo el lado "Más de". Para "Menos de" se muestra la mediana de las otras casas ("Otras pagan").
+- **Precio justo:** mediana sin margen de las casas que ofrecen ambos lados. Es "firme" con 3 o más.
+- **DoradoBet no se conecta, por decisión de Mario.** Usa las casas de la API como referencia y escribe a mano la cuota de DoradoBet.
+- Hay props de jugador en el 1C y dobles-dobles disponibles; el modelo todavía no los cubre.
+- Los registros de GitHub Actions son públicos: nunca imprimas la clave ni la respuesta de `/account`.
 
 ### Lesiones
 

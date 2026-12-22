@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['web/**', '*.cjs', '!diagnostico-cuotas.cjs', '.github/workflows/actualizar.yml']
+    paths: ['web/**', '*.cjs', '.github/workflows/actualizar.yml']
   schedule: # horas en UTC; Costa Rica es UTC-6: 7:17, 11:17, 15:17 y 17:17
     - cron: '17 13,17,21,23 * * *'
 permissions:
@@ -36,9 +36,15 @@ jobs:
         with:
           path: .cache-cuotas
           key: cuotas-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/upload-artifact@v4
-        with: { name: cuotas, path: cuotas.json, retention-days: 90 }
       - run: node generar-feed.cjs
+      # Registro para la Fase 5: cuotas y proyecciones de cada ejecución
+      - uses: actions/upload-artifact@v4
+        with:
+          name: registro
+          path: |
+            cuotas.json
+            web/feed.json
+          retention-days: 90
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }
       - id: p

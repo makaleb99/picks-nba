@@ -1,13 +1,14 @@
 // Descarga datos, proyecta los próximos partidos y escribe web/feed.json. Uso: node generar-feed.cjs
-// Opcional: cuotas.json (cuotas decimales; un lado puede faltar)
-//   Jugador: {jugador, mercado, linea, over, under, casa, hora}
-//   Equipo:  {equipo, mercado: 'gana'|'hcp'|'total'|'eq', etapa: 'c1'|'t1'|'final', linea, over, under, casa, hora}; en 'gana' y 'hcp', over = gana o cubre; 'gana' usa linea 0
+// Lee cuotas.json, que escribe cuotas-oddspapi.cjs. Campos: jugador o equipo, mercado, etapa, linea, over, under (Bet365),
+// justo (probabilidad de "over" en el mercado, sin margen), casas, firme, otras {casa: [over, under]}, hora.
+// Mercados de equipo: 'gana' (linea 0), 'hcp', 'total', 'eq'. En 'gana' y 'hcp', over = gana o cubre.
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs');
 const BASE = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/';
 const LOCAL = process.env.DATOS_DIR; // carpeta con los CSV ya descargados, para pruebas
 const AHORA = process.env.AHORA ? new Date(process.env.AHORA) : new Date();
+const norma = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/-/g, ' ').split(/\s+/).filter((x) => x && !['jr', 'sr', 'ii', 'iii', 'iv'].includes(x)).sort().join(' ');
 const MARGEN_UN_LADO = 1.06; // margen supuesto cuando solo se conoce un lado de la cuota
 const TITULARES_MIN = 18;
 const CAMPOS = ['pts', 'reb', 'ast', 'stl', 'blk', 'tov', 'fga', 'fgm', 'tpa', 'tpm', 'fta', 'ftm'];
@@ -68,10 +69,11 @@ async function main() {
   for (const k of ['a2', 'a3', 'fta', 'reb', 'ast', 'stl', 'blk', 'tov']) liga[k] = L[k] / L.min;
 
   // Historial de equipos
-  const g = new Map(), fechasEq = {};
+  const g = new Map(), fechasEq = {}, abrev = {};
   for (const r of eq.filter(sirve).sort((a, b) => a.game_date.localeCompare(b.game_date))) {
     const caja = { fga: +r.field_goals_attempted, fgm: +r.field_goals_made, tpa: +r.three_point_field_goals_attempted, tpm: +r.three_point_field_goals_made,
       fta: +r.free_throws_attempted, ftm: +r.free_throws_made, oreb: +r.offensive_rebounds, tov: +r.total_turnovers };
+    abrev[norma(r.team_display_name)] = r.team_abbreviation;
     (fechasEq[r.team_abbreviation] ??= []).unshift(r.game_date);
     if (!(caja.fga > 40)) continue;
     if (!g.has(r.game_id)) g.set(r.game_id, { fecha: r.game_date });
@@ -106,7 +108,14 @@ async function main() {
   for (const k in VALOR) Object.entries(perm).map(([e, o]) => [e, o[k] / o.d.size]).sort((a, b) => b[1] - a[1]).forEach(([e, x], i) => { (permite[e] ??= {})[k] = [red(x, 1), i + 1]; });
 
   let cuotas = []; try { cuotas = JSON.parse(fs.readFileSync(path.join(__dirname, 'cuotas.json'), 'utf8')); } catch { /* sin cuotas todavía */ }
-  const props = [], jugadores = {}, w = M.CONFIG.pesoModelo;
+  const props = [], jugadores = {}, w = M.CONFIG.pesoModelo, cq = {}, porJug = {}, vistos = new Set();
+  // [línea, over, under, justo, casas, firme, otras]
+  const fila = (c) => [c.linea, c.over, c.under, c.justo, c.casas, c.firme ? 1 : 0, c.otras];
+  for (const c of cuotas) {
+    if (c.jugador) { (porJug[norma(c.jugador)] ??= []).push(c); continue; }
+    const e = abrev[norma(c.equipo)] || c.equipo, p = partidos.find((x) => x.local === e || x.visita === e);
+    if (p) (cq[`e-${p.id}-${e}-${c.mercado}-${c.etapa}`] ??= []).push(fila(c));
+  }
   for (const [id, h] of hist) {
     const u = h.juegos[0], p = partidos.find((x) => x.local === u.eq || x.visita === u.eq);
     if (!p || !fechasEq[u.eq].slice(0, 2).includes(u.fecha)) continue; // no jugó en los últimos 2 del equipo
@@ -118,22 +127,19 @@ async function main() {
     for (const [k, v] of Object.entries(VALOR)) {
       const u10 = h.juegos.slice(0, 10).map(v), alt = {}, linea = Math.floor(u10.reduce((a, b) => a + b, 0) / u10.length) + 0.5, ref = M.probabilidades(sim[k], linea).over;
       for (let x = 0.5; x < 80; x++) { const o = M.calibrar(M.probabilidades(sim[k], x).over, k, ref); if (o < 0.06) break; if (o < 0.94) alt[x] = red(o); }
-      const cs = cuotas.filter((c) => c.jugador === h.nombre && c.mercado === k).map((c) => {
-        const o = M.calibrar(M.probabilidades(sim[k], c.linea).over, k, ref), dos = c.over && c.under, r = { ...c, ladoUnico: !dos, lados: {} };
-        for (const [lado, q, pm] of [['over', c.over, o], ['under', c.under, 1 - o]]) if (q) {
-          const mk = dos ? (1 / q) / (1 / c.over + 1 / c.under) : 1 / q / MARGEN_UN_LADO, fin = w * pm + (1 - w) * mk;
-          r.lados[lado] = { modelo: red(pm), mercado: red(mk), final: red(fin), ev: red(fin * q - 1), revisar: Math.abs(pm - mk) > 0.15 };
-        }
-        return r;
-      });
-      props.push({ id, m: k, linea, alt, cuotas: cs });
+      const cs = (porJug[norma(h.nombre)] || []).filter((c) => c.mercado === k); if (cs.length) { cq[`j-${id}-${k}`] = cs.map(fila); vistos.add(norma(h.nombre)); }
+      props.push({ id, m: k, linea, alt });
     }
   }
   const hasta = previos.at(-1).fecha;
-  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, jugadores, props, cuotasEquipo: cuotas.filter((c) => c.equipo) };
+  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, jugadores, props, cq, horaCuotas: cuotas.reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
   if (partidos.length && !props.length) throw new Error('Hay partidos pero ninguna proyección: no se publica');
   fs.mkdirSync(path.join(__dirname, 'web'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, 'web', 'feed.json'), JSON.stringify(out));
+  const sin = Object.keys(porJug).filter((n) => !vistos.has(n)); if (sin.length) console.log('Jugadores con cuota y sin proyección:', sin.join('; '));
+  // Resumen modelo contra mercado, para vigilar que no se separen
+  const dif = []; for (const p of props) for (const [L, , , j, , firme] of cq[`j-${p.id}-${p.m}`] || []) if (firme && p.alt[L] != null) dif.push(p.alt[L] - j);
+  if (dif.length) console.log(`Modelo contra mercado en ${dif.length} líneas: diferencia media ${(100 * dif.reduce((a, b) => a + b, 0) / dif.length).toFixed(1)} puntos, absoluta ${(100 * dif.reduce((a, b) => a + Math.abs(b), 0) / dif.length).toFixed(1)}`);
   console.log(`Jornada ${dia}: ${partidos.length} partidos, ${props.length} proyecciones, datos hasta ${hasta}`);
 }
 main().catch((e) => { console.error(e.message); process.exit(1); });
