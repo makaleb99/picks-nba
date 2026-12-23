@@ -98,12 +98,7 @@ async function main() {
   const pend = cal.filter((x) => x.status_type_completed.toLowerCase() !== 'true' && new Date(x.date) > AHORA && PE[x.home_abbreviation] && PE[x.away_abbreviation]);
   pend.sort((a, b) => new Date(a.date) - new Date(b.date));
   const dia = pend.length ? diaCR(pend[0].date) : null, hoy = pend.filter((x) => diaCR(x.date) === dia);
-  const tabla = (a) => { const t = {}, n = a.length; for (let x = -45.5; x < 290; x++) { let c = 0; for (const v of a) if (v > x) c++; const p = c / n; if (p < 0.06) break; if (p < 0.94) t[x] = red(p); } return t; };
-  const partidos = hoy.map((x) => {
-    const sim = S.simularEnfrentamiento(PE[x.home_abbreviation], PE[x.away_abbreviation], lg, { simulaciones: 5000, semilla: semilla(x.game_id) }), f = S.resumen(sim).etapas, alt = {};
-    for (const e of ['c1', 't1', 'final']) alt[e] = { hcpL: tabla(sim[e].margen), hcpV: tabla(sim[e].margen.map((m) => -m)), total: tabla(sim[e].total), eqL: tabla(sim[e].local), eqV: tabla(sim[e].visita) };
-    return { id: x.game_id, hora: new Date(x.date).toISOString(), local: x.home_abbreviation, visita: x.away_abbreviation, pl: Math.round(f.final.local), pv: Math.round(f.final.visita), ganaLocal: red(f.final.ganaLocal), alt };
-  });
+  const partidos = hoy.map((x) => ({ id: x.game_id, hora: new Date(x.date).toISOString(), local: x.home_abbreviation, visita: x.away_abbreviation })); // el marcador se simula más abajo, cuando ya se sabe quién falta
 
   // Partidos jugados por equipo, con acumulado a 1C, 1T y final
   const equipos = {}, val = (x) => [...String(x).matchAll(/'value': ([\d.]+)/g)].map((m) => +m[1]);
@@ -146,6 +141,14 @@ async function main() {
     }
   }
   for (const e in rotacion) rotacion[e].sort((a, b) => b.v[0] - a.v[0]);
+  // Marcadores. Las bajas solo cuentan con reporte de lesiones: adivinándolas no mejoró
+  const eqs = { liga: Object.fromEntries(Object.entries(lg).map(([k, v]) => [k, red(v, 5)])), pf: {}, base: {} }, corto5 = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, red(v, 5)]));
+  for (const p of partidos) {
+    for (const e of [p.local, p.visita]) { eqs.pf[e] = { at: corto5(PE[e].at), de: corto5(PE[e].de) }; eqs.base[e] = red(C.impacto(X.baseEquipo(e)), 3); }
+    const f = (e) => C.faltaEquipo(rotacion[e] || [], eqs.base[e]); p.sem = semilla(p.id);
+    Object.assign(p, S.proyectar(eqs.pf[p.local], eqs.pf[p.visita], eqs.liga, p.sem, les ? C.margenBajas(f(p.local), f(p.visita)) : 0));
+  }
+  console.log('Bajas en marcadores:', partidos.filter((p) => Math.abs(p.bj) >= 1).map((p) => `${p.visita}@${p.local} ${p.bj > 0 ? p.local : p.visita} +${Math.abs(p.bj)}`).join('; ') || 'sin cambios de 1 punto o más');
   // Oportunidades mientras está en cancha: % de jugadas que termina él, % de rebotes disponibles que toma, % de canastas de compañeros que asiste
   const oportunidad = (js) => {
     const s = { m: 0, u: 0, U: 0, r: 0, R: 0, a: 0, A: 0 };
@@ -169,12 +172,12 @@ async function main() {
     }
   }
   const hasta = previos.at(-1).fecha;
-  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, rotacion, lesiones: !!les, jugadores, props, cq, horaCuotas: cuotas.filter((c) => partidos.some((x) => Math.abs(new Date(x.hora) - c.ini) < 3 * 36e5)).reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
+  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, eqs, rotacion, lesiones: !!les, jugadores, props, cq, horaCuotas: cuotas.filter((c) => partidos.some((x) => Math.abs(new Date(x.hora) - c.ini) < 3 * 36e5)).reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
   if (partidos.length && !props.length) throw new Error('Hay partidos pero ninguna proyección: no se publica');
   fs.mkdirSync(path.join(__dirname, 'web'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, 'web', 'feed.json'), JSON.stringify(out));
   // El mismo motor en el teléfono, para recalcular cuando la persona marca quién no juega
-  fs.writeFileSync(path.join(__dirname, 'web', 'motor.js'), `window.Motor = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'motor-nba.cjs'), 'utf8')}\nreturn module.exports; })();\n`);
+  fs.writeFileSync(path.join(__dirname, 'web', 'motor.js'), `window.Motor = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'motor-nba.cjs'), 'utf8')}\nreturn module.exports; })();\nwindow.Partido = (() => { const module = {}, require = () => window.Motor;\n${fs.readFileSync(path.join(__dirname, 'simulador-partido.cjs'), 'utf8')}\nreturn module.exports; })();\n`);
   // Datos de los últimos 40 días para que cada persona califique sus propios picks en su teléfono
   const desde = new Date(+AHORA - 40 * 864e5).toISOString().slice(0, 10), G = {};
   for (const x of cal) if (x.status_type_completed.toLowerCase() === 'true' && diaCR(x.date) >= desde) {

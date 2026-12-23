@@ -68,7 +68,7 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 - Probabilidad de faltar según juegos seguidos sin jugar: medida. Correcciones por cuotas (con línea: máximo 10%; figura sin línea: mínimo 50%): **suposición sin comprobar**, revísala con el registro.
 - Lesiones: `web/lesiones.js` lee la página pública de ESPN (Mario lo autorizó el 23-dic-2026). "Out" cuenta 97% (60% si la fecha estimada de regreso ya llegó), "Day-To-Day" 50% o 25% con líneas abiertas. Esos números son suposición: mídelos con el registro. Con 90% o más el jugador no se proyecta ni sale en picks. Si ESPN falla, sigue la estimación propia. La página no es una API oficial y puede cambiar.
 - Rebotes y asistencias "potenciales" oficiales vienen de NBA.com, que bloquea servidores. Se muestran sustitutos de box score (uso, % de rebotes disponibles, % de canastas asistidas) y no entran en la probabilidad. No los llames "potenciales".
-- Los marcadores de equipo todavía no consideran bajas.
+- Marcadores de equipo con bajas (`margenBajas`): el impacto de quienes faltan, menos lo que ya venía faltando, mueve el margen 0.27 puntos por unidad, máximo 8. No mueve el total: medido, efecto cero. Resultados de margen (RMSE): 2025-26 14.83 a 14.58; 2026-27 14.44 a 14.34 sabiendo quién falta, y 15.25 a 14.59 en los 54 partidos con bajas grandes. El acierto de ganador en 2026-27 no cambió (63%). Adivinando las bajas no mejora, por eso solo se usa con reporte de ESPN o si la persona marca a alguien.
 - Bet365 ya no cuenta para el precio justo. Cada pick guarda `q0`/`j0` (primera cuota y precio justo) y `q`/`j` (últimos antes del partido) para medir si el mercado se mueve a favor.
 
 ## Seguimiento y mejora (23-dic-2026, pedido por Mario)

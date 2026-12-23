@@ -50,6 +50,15 @@
   const FAVOR = 1.04, CONTRA = 0.96; // 'a' a favor, 'c' en contra, 'n' normal, según el lado
   const signo = (e, l) => { if (!e) return 'n'; const s = e.total >= FAVOR ? 'a' : e.total <= CONTRA ? 'c' : 'n'; return l === 'u' && s !== 'n' ? (s === 'a' ? 'c' : 'a') : s; };
 
+  /* Bajas en el marcador del equipo. Impacto de un jugador por partido: lo que aporta en la caja menos lo que aportaría un suplente en esos minutos.
+     Medido en 1,159 partidos de 2025-26 (0.30 puntos de margen por unidad, ±0.05) y 425 de 2026-27 (0.22). El total de puntos no cambió. */
+  const PUNTOS_IMPACTO = 0.27, MAX_BAJAS = 8;
+  const impacto = (v) => { const d = Array.isArray(v) ? Object.fromEntries(VEC.map((k, i) => [k, v[i]])) : v; return d.pts + 0.4 * (d.pts - 0.78 * d.fta) / 2.25 - 0.7 * (d.a2 + d.a3) - 0.09 * d.fta + 0.3 * d.reb + d.stl + 0.7 * d.ast + 0.7 * d.blk - d.tov - 0.3 * d.min; };
+  // rotacion con probabilidad de faltar; base: impacto que ya venía faltando. Resultado: impacto que falta de más hoy
+  const faltaEquipo = (rotacion, base) => rotacion.reduce((s, r) => s + r.p * impacto(r.v), 0) - base;
+  // puntos de margen a favor del local
+  const margenBajas = (faltaLocal, faltaVisita) => corta(PUNTOS_IMPACTO * (faltaVisita - faltaLocal), MAX_BAJAS);
+
   // Recorre los partidos en orden y guarda lo que hacía falta saber antes de cada uno
   function crear() {
     const J = new Map(), T = new Map(), eqDe = new Map(), opp = {}, total = {}, cero = () => new Array(VEC.length).fill(0);
@@ -72,6 +81,12 @@
       VEC.forEach((k, i) => { let s = 0, q = 0; h.forEach((x, n) => { const w = 0.5 ** (n / (i ? 20 : 5)); q += w; s += w * x.vac[i]; }); o[k] = s / q; });
       return o;
     }
+    // Lo que ya venía faltando en los juegos con que se midió al equipo, con el mismo peso que usa el simulador de partidos
+    function baseEquipo(eq, vidaMedia = 25) {
+      const h = (T.get(eq) || []).slice(-82).reverse(), o = {};
+      VEC.forEach((k, i) => { let q = 0, a = 0; h.forEach((x, n) => { const w = 0.5 ** (n / vidaMedia); q += w; a += w * x.vac[i]; }); o[k] = q ? a / q : 0; });
+      return o;
+    }
     function rival(eq, pos) {
       const O = opp[eq] || {}, tot = cero(); Object.values(total).forEach((x) => suma(tot, x));
       const junta = (ps) => { const s = cero(); for (const p of ps) (O[p] || []).slice(-40).forEach((x) => suma(s, x)); return s; };
@@ -91,16 +106,16 @@
         nuevos.push([fs, ids, vac]);
       }
       for (const [fs, ids, vac] of nuevos) {
-        const eq = fs[0].eq; if (!T.has(eq)) T.set(eq, []); T.get(eq).push({ fecha: fs[0].fecha, ids });
+        const eq = fs[0].eq; if (!T.has(eq)) T.set(eq, []); T.get(eq).push({ fecha: fs[0].fecha, ids, vac });
         for (const r of fs) {
           const v = vec(r); if (!J.has(r.id)) J.set(r.id, []); J.get(r.id).unshift({ v, vac }); eqDe.set(r.id, eq);
           ((opp[r.rival] ??= {})[r.pos] ??= []).push(v); suma((total[r.pos] ??= cero()), v);
         }
       }
     }
-    return { dia, rotacion, base, rival };
+    return { dia, rotacion, base, baseEquipo, rival };
   }
   const posicion = (p) => { const x = String(p || 'F').slice(-1); return 'GFC'.includes(x) ? x : 'F'; };
-  const C = { EST, VEC, ajuste, vacante, media, escenario, quien, deJugador, signo, crear, posicion, pFuera };
+  const C = { EST, VEC, ajuste, vacante, media, escenario, impacto, faltaEquipo, margenBajas, quien, deJugador, signo, crear, posicion, pFuera };
   if (typeof module !== 'undefined') module.exports = C; else raiz.Contexto = C;
 })(typeof window !== 'undefined' ? window : globalThis);

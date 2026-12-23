@@ -73,8 +73,9 @@ function perfilesEquipos(partidos, liga, cfg = CONFIG_PARTIDO) {
   return out;
 }
 
+// bajas: puntos de margen a favor del local por quienes faltan (Contexto.margenBajas). 1% de acierto para uno y en contra del otro mueve 1.4 puntos.
 // ajuste opcional: {local: 0.98, visita: 1} multiplica el acierto de tiro (bajas, cansancio)
-function simularEnfrentamiento(local, visita, liga, { ajuste = {}, simulaciones, semilla = 1 } = {}, cfg = CONFIG_PARTIDO) {
+function simularEnfrentamiento(local, visita, liga, { ajuste = {}, bajas = 0, simulaciones, semilla = 1 } = {}, cfg = CONFIG_PARTIDO) {
   const n = simulaciones || cfg.simulaciones, r = crearRng(semilla), u = r.u;
   const lim = (x, a, b) => Math.min(b, Math.max(a, x));
   const armar = (o, d, f) => {
@@ -84,7 +85,7 @@ function simularEnfrentamiento(local, visita, liga, { ajuste = {}, simulaciones,
     t.triples = lim(t.triples, 0.2, 0.7); t.rebOf = lim(t.rebOf, 0.1, 0.45);
     return t;
   };
-  const T = [armar(local, visita, (1 + cfg.localia) * (ajuste.local ?? 1)), armar(visita, local, (1 - cfg.localia) * (ajuste.visita ?? 1))];
+  const T = [armar(local, visita, (1 + cfg.localia) * (ajuste.local ?? 1) * (1 + bajas / 140)), armar(visita, local, (1 - cfg.localia) * (ajuste.visita ?? 1) * (1 - bajas / 140))];
   const pos = liga.posesiones + (local.at.posesiones + local.de.posesiones + visita.at.posesiones + visita.de.posesiones) / 2;
   const nuevo = () => ({ local: new Array(n), visita: new Array(n) });
   const S = { c1: nuevo(), t1: nuevo(), final: nuevo() }; let prorrogas = 0;
@@ -152,4 +153,13 @@ function resumen(sim) {
 // Hándicap: linea -5.5 al local significa que debe ganar por 6 o más
 const handicapLocal = (etapa, linea) => probabilidades(etapa.margen, -linea);
 
-module.exports = { CONFIG_PARTIDO, tasasDeCaja, promedioLiga, perfilesEquipos, simularEnfrentamiento, resumen, handicapLocal };
+// Probabilidad de superar cada línea en .5
+function tabla(a) { const t = {}, n = a.length; for (let x = -45.5; x < 290; x++) { let c = 0; for (const v of a) if (v > x) c++; const p = c / n; if (p < 0.06) break; if (p < 0.94) t[x] = +p.toFixed(3); } return t; }
+// Todo lo que la app muestra de un partido. Lo usan el generador y el teléfono con la misma semilla
+function proyectar(local, visita, liga, semilla, bajas = 0) {
+  const sim = simularEnfrentamiento(local, visita, liga, { simulaciones: 5000, semilla, bajas }), alt = {}, m = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+  for (const e of ['c1', 't1', 'final']) alt[e] = { hcpL: tabla(sim[e].margen), hcpV: tabla(sim[e].margen.map((x) => -x)), total: tabla(sim[e].total), eqL: tabla(sim[e].local), eqV: tabla(sim[e].visita) };
+  return { pl: Math.round(m(sim.final.local)), pv: Math.round(m(sim.final.visita)), ganaLocal: +probabilidades(sim.final.margen, 0).over.toFixed(3), alt, bj: +bajas.toFixed(1) };
+}
+
+module.exports = { tabla, proyectar, CONFIG_PARTIDO, tasasDeCaja, promedioLiga, perfilesEquipos, simularEnfrentamiento, resumen, handicapLocal };
