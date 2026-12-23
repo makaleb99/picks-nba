@@ -78,6 +78,13 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 - No cambies el modelo por un mal día. Un cambio (peso 35%, probabilidades de ausencia, quitar mercados) exige 100 partidos o más, mejorar también en días que no se usaron para ajustarlo y la aprobación de Mario.
 - GitHub se salta la mayoría de las ejecuciones programadas (2 de unas 15 el 22-dic). Por eso la app vuelve a consultar las lesiones de ESPN al abrirse y recalcula en el teléfono. El registro oficial de picks sigue usando la última ejecución del servidor.
 
+## Combinadas (23-dic-2026, pedido por Mario)
+
+- `web/combinada.js`: probabilidad conjunta. Partidos distintos: se multiplica. Mismo partido: 40,000 simulaciones con las relaciones medidas en 2025-26 y comprobadas en 2026-27 (mismo jugador muy fuertes, compañeros y rivales casi nulas). Ejemplo 2026-27: puntos y PRA juntos 38% real, 38% calculado, 20% multiplicando.
+- Muestra el modelo solo y lo que implica la cuota (1/cuota, con el margen de la casa dentro). El mínimo usa la mezcla 35/65. "Conviene" exige 3% y aguantar 3 puntos menos por pick; si no aguanta dice "por poco".
+- Mismo partido: nunca se da veredicto con cuotas multiplicadas; la persona escribe la cuota de su casa.
+- La combinada vive en el teléfono (`comb-<día>`). Todavía no se guarda en Mis picks ni se califica.
+
 ## Diseño (23-dic-2026, pedido por Mario; reemplaza el anterior)
 
 - Nombre: **NBPicks** (elegido por Mario). Paleta elegida por Mario con los colores de su equipo, Orlando: fondo negro, azul claro para selección y navegación, plata y blanco; menta = se cumple o paga bien, coral = no se cumple, ámbar = duda. Ícono propio: canasta con tres barras. No usar el escudo del equipo. Letra Archivo, 14 px de base. Colores en variables al inicio de `web/index.html`.

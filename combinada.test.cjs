@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('node:assert'), C = require('./web/combinada.js'), cerca = (a, b, t, m) => assert(Math.abs(a - b) < t, `${m}: ${a} vs ${b}`);
+const j = (id, eq, m, l = 'o', partido = 'A') => ({ tipo: 'j', id, eq, m, l, partido }), e = (eq, m, et = 'final', l = 'o', partido = 'A') => ({ tipo: 'e', eq, m, et, l, partido });
+cerca(C.conjunta([j(1, 'X', 'pts'), j(2, 'Y', 'pts', 'o', 'B')], [[0.73, 0.45]])[0], 0.3285, 1e-9, 'partidos distintos: se multiplican');
+cerca(C.conjunta([j(1, 'X', 'pts'), j(1, 'X', 'pra')], [[0.415, 0.44]])[0], 0.377, 0.02, 'mismo jugador, como en 2026-27');
+assert(C.conjunta([j(1, 'X', 'pts'), j(1, 'X', 'pra', 'u')], [[0.5, 0.5]])[0] < 0.1, 'más puntos y menos PRA casi se excluyen');
+cerca(C.conjunta([j(1, 'X', 'pts'), j(2, 'X', 'pts')], [[0.5, 0.5]])[0], 0.25, 0.02, 'compañeros');
+cerca(C.conjunta([e('X', 'gana'), e('X', 'hcp')], [[0.6, 0.5]])[0], 0.5, 0.02, 'ganar y cubrir van juntos');
+assert(C.conjunta([e('X', 'gana'), e('Y', 'gana')], [[0.6, 0.4]])[0] < 0.01, 'no ganan los dos');
+assert(C.relacion(j(1, 'X', 'pts'), e('X', 'gana')) > 0 && C.relacion(j(1, 'X', 'pts'), e('Y', 'gana')) < 0 && C.relacion(j(1, 'X', 'pts'), e('X', 'eq')) > 0.1);
+const muchos = ['pts', 'pra', 'pr', 'pa', 'fgm', 'reb', 'ra'].map((m) => j(1, 'X', m)); const r = C.conjunta(muchos, [muchos.map(() => 0.5)])[0]; assert(r > 0.1 && r < 0.5, 'relaciones múltiples');
+for (const p of [0.01, 0.3, 0.5, 0.97]) cerca(C.conjunta([j(1, 'X', 'pts'), j(2, 'Y', 'blk')], [[p, 1 - 1e-9]])[0], p, 0.012, 'marginal');
+console.log('Combinadas: pruebas pasadas');
