@@ -42,6 +42,9 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 - Se revisan miles de cuotas, así que las mejores siempre se verán algo mejores de lo que son. Mide eso en la Fase 5 con el registro que guarda cada ejecución (90 días; expórtalo antes de que venza).
 - **Resultados, pedido por Mario:** `resultados.cjs` guarda en `historial/picks.json` los picks "Hay valor" de cada partido, con la última cuota antes de que empiece; desde ese momento no cambian. Al día siguiente los califica con los datos oficiales. La pestaña muestra ganancia total, aciertos, calendario mensual y detalle por día. Si cambias las reglas de "Hay valor" en `web/index.html`, cámbialas también en `elegir()`.
 - `historial/picks.json` lo escribe GitHub en cada ejecución: haz `git pull --rebase` antes de subir cambios y nunca borres ni edites picks pasados. Los del 22-dic-2026 se reconstruyeron con los datos y cuotas de esa madrugada y coinciden con los 19 que mostró la app.
+- **Marcador personal, pedido por Mario:** "Mis picks" vive en el teléfono de cada persona (localStorage `mis`) y se califica ahí con `web/cajas.json` (últimos 40 días). No hay cuentas ni servidor. Hay respaldo para copiar y restaurar. No cambies el formato de `mis` sin convertir lo ya guardado.
+- **Palabras que Mario entiende:** "Paga" contra "Mínimo". No usar "Pagaría", "Debe pagar", "valor" ni "EV" en pantalla. No mostrar precios estimados.
+- Las cuotas se piden desde 22 horas antes del partido y, si alcanza el cupo, otra vez cerca del inicio.
 - Diseño propio: no copiar la apariencia, logos ni fotos de otras apps.
 
 ## Cómo trabajar con Mario
