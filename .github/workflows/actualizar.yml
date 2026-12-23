@@ -4,9 +4,9 @@ on:
   push:
     branches: [main]
     paths: ['web/**', '*.cjs', '.github/workflows/actualizar.yml']
-  schedule: # cada hora de 7:23 a 21:23 en Costa Rica (UTC-6). GitHub atrasa o se salta algunas; las cuotas tienen su propio límite
-    - cron: '23 13-23 * * *'
-    - cron: '23 0-3 * * *'
+  schedule: # cada media hora de 7 a 21:41 en Costa Rica (UTC-6). GitHub se salta muchas, por eso se piden de más; las cuotas tienen su propio límite
+    - cron: '11,41 13-23 * * *'
+    - cron: '11,41 0-3 * * *'
 permissions:
   contents: write # guarda historial/picks.json
   pages: write
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node motor-nba.test.cjs && node resultados.test.cjs && node contexto.test.cjs
+      - run: node motor-nba.test.cjs && node resultados.test.cjs && node contexto.test.cjs && node aprender.test.cjs
       - uses: actions/cache/restore@v4
         with:
           path: .cache-cuotas
@@ -32,12 +32,12 @@ jobs:
       - run: node cuotas-oddspapi.cjs
         env:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+      - run: node generar-feed.cjs
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: .cache-cuotas
           key: cuotas-${{ github.run_id }}-${{ github.run_attempt }}
-      - run: node generar-feed.cjs
       - name: Guardar historial
         continue-on-error: true
         run: |

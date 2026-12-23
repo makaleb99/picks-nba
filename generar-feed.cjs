@@ -4,7 +4,7 @@
 // Mercados de equipo: 'gana' (linea 0), 'hcp', 'total', 'eq'. En 'gana' y 'hcp', over = gana o cubre.
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
-const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs'), R = require('./resultados.cjs'), C = require('./web/contexto.js'), Le = require('./lesiones.cjs');
+const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs'), R = require('./resultados.cjs'), C = require('./web/contexto.js'), Le = require('./web/lesiones.js'), A = require('./aprender.cjs');
 const BASE = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/';
 const LOCAL = process.env.DATOS_DIR; // carpeta con los CSV ya descargados, para pruebas
 const AHORA = process.env.AHORA ? new Date(process.env.AHORA) : new Date();
@@ -139,9 +139,10 @@ async function main() {
       const linea = conLinea.has(norma(r.n));
       if (hay && linea) r.p = Math.min(r.p, 0.1); // una casa ya abrió sus líneas: se espera que juegue
       else if (hay && r.v[0] >= 24 && r.v[1] >= 12) r.p = Math.max(r.p, 0.5); // figura sin líneas cuando los demás sí tienen: en duda
+      r.p0 = r.p; r.li = linea ? 1 : 0; // para que la app pueda corregir con un reporte más fresco
       if (les) r.p = Le.corregir(r.p, les[r.id], dia, linea);
       const f = new Set(hist.get(r.id).juegos.filter((g) => g.fecha >= inicio && g.eq === r.eq).map((g) => g.fecha));
-      (rotacion[r.eq] ??= []).push({ id: r.id, n: r.n, p: red(r.p, 2), racha: r.racha, sl: hay && !linea ? 1 : 0, les: les?.[r.id] ? les[r.id].slice(0, 2) : null, v: r.v.map((x) => red(x, 2)), f: [...f] });
+      (rotacion[r.eq] ??= []).push({ id: r.id, n: r.n, p: red(r.p, 2), p0: red(r.p0, 2), li: r.li, racha: r.racha, sl: hay && !linea ? 1 : 0, les: les?.[r.id] ? les[r.id].slice(0, 2) : null, v: r.v.map((x) => red(x, 2)), f: [...f] });
     }
   }
   for (const e in rotacion) rotacion[e].sort((a, b) => b.v[0] - a.v[0]);
@@ -189,15 +190,18 @@ async function main() {
   try {
     const HF = path.join(__dirname, 'historial', 'picks.json'); let H = []; try { H = JSON.parse(fs.readFileSync(HF, 'utf8')); } catch { /* primera vez */ }
     H = R.registrar(H, out, +AHORA);
-    const pj = new Set(H.filter((c) => !c.res || c.prov).map((c) => c.partido)), cajas = {}, marc = {};
+    const seg = A.capturar(out, +AHORA); // todas las líneas, no solo los picks
+    const pj = new Set([...H.filter((c) => !c.res || c.prov), ...seg].map((c) => c.partido)), cajas = {}, marc = {};
     for (const r of jug) if (pj.has(r.game_id)) (cajas[r.game_id] ??= {})[r.athlete_id] = +r.minutes > 0 ? { fga: +r.field_goals_attempted, fgm: +r.field_goals_made, tpa: +r.three_point_field_goals_attempted, tpm: +r.three_point_field_goals_made, fta: +r.free_throws_attempted, ftm: +r.free_throws_made, reb: +r.rebounds, ast: +r.assists, stl: +r.steals, blk: +r.blocks, tov: +r.turnovers, pts: +r.points } : null;
     for (const x of cal) if (pj.has(x.game_id) && x.status_type_completed.toLowerCase() === 'true') marc[x.game_id] = [val(x.home_linescores), val(x.away_linescores)];
-    R.calificar(H, (c) => {
+    const valor = (c) => {
       const mk = marc[c.partido]; if (!mk) return null;
       if (c.k[0] === 'j') { const b = cajas[c.partido]; if (!b) return null; const j = b[c.k.split('-')[1]]; return j ? VALOR[c.m](j) : 'fuera'; }
       const n = { c1: 1, t1: 2, final: 99 }[c.et], t = (q) => q.slice(0, n).reduce((a, b) => a + b, 0); if (mk[0].length < 4) return null;
       return c.casa ? t(mk[0]) - t(mk[1]) : t(mk[1]) - t(mk[0]);
-    }, +AHORA);
+    };
+    R.calificar(H, valor, +AHORA);
+    A.calificar(seg, valor, +AHORA); console.log(A.resumen());
     H.sort((a, b) => a.ini.localeCompare(b.ini) || b.ev - a.ev);
     fs.mkdirSync(path.dirname(HF), { recursive: true }); fs.writeFileSync(HF, '[\n' + H.map((c) => JSON.stringify(c)).join(',\n') + '\n]\n');
     fs.writeFileSync(path.join(__dirname, 'web', 'resultados.json'), JSON.stringify(H));

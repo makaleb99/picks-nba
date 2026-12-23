@@ -21,7 +21,7 @@ const r = Object.fromEntries(X.rotacion('A', '2026-11-14').map((x) => [x.id, x])
 assert(X.base('2').min > 0, 'el juego sin su compañero queda en su historial');
 const t = M.tablaMercado(s.pts, 'pts', 18.5); assert(t[15.5] > t[18.5] && t[18.5] > t[21.5]);
 // Reporte de lesiones
-const Le = require('./lesiones.cjs'), at = (n) => ({ links: [{ href: `https://x/player/_/id/${n}/a` }] });
+const Le = require('./web/lesiones.js'), at = (n) => ({ links: [{ href: `https://x/player/_/id/${n}/a` }] });
 const le = Le.leer({ injuries: [{ injuries: [{ status: 'Out', date: '2026-12-22', athlete: at(7), details: { returnDate: '2026-12-29' } }, { status: 'Day-To-Day', date: '2026-12-22', athlete: at(8) }, { status: 'Out', date: 'x', athlete: {} }] }] });
 assert.deepStrictEqual(le, { 7: ['fuera', '2026-12-29', '2026-12-22'], 8: ['duda', null, '2026-12-22'] });
 assert(Le.corregir(0.09, le[7], '2026-12-23', true) > 0.9 && Le.corregir(0.09, le[7], '2026-12-29', false) < 0.9 && Le.corregir(0.09, null, 'x', true) <= 0.05);

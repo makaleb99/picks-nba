@@ -56,6 +56,7 @@ dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:720px;max-heig
 .sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;margin-top:12px}.sem div{border-radius:9px;background:var(--alta);padding:6px 0;font-size:11px;color:var(--dim);line-height:1.35}.sem b{display:block;color:var(--ink);font-size:13px}.sem .g1{background:color-mix(in srgb,var(--ve) 20%,transparent);color:var(--ve)}.sem .p1{background:color-mix(in srgb,var(--mal) 20%,transparent);color:var(--mal)}
 .ay{background:var(--sup);border:1px solid var(--line);border-radius:14px;padding:0 14px;margin-top:12px}.ay summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:600;list-style:none}.ay summary::-webkit-details-marker{display:none}.ay summary::after{content:'+';font-size:18px;color:var(--dim)}.ay[open] summary::after{content:'−'}.hj ol{padding-left:18px;margin:0}.hj li{margin:10px 0}
 .qj{display:grid;grid-template-columns:minmax(0,1fr) 138px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);margin:0;color:var(--ink);font-size:14px}.qj select{font-size:13px}
+#aviso{position:fixed;z-index:7;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:11px 14px;font-size:13px;font-weight:600;opacity:0;transform:translateY(14px);transition:.3s;pointer-events:none}#aviso.ve{opacity:1;transform:none}
 /* resultados */
 .tot{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.mes{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:8px;margin:18px 0 10px;text-align:center}.mes button{font-size:18px;padding:0}.mes b{font-size:15px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;font-size:11px}.cal span{color:var(--dim)}.cal button,.cal div{min-height:48px;padding:4px 0;border-radius:9px;border:1px solid transparent;display:grid;align-content:center;line-height:1.3;font-size:13px}.cal b{display:block;font-size:11px}.cal .g1{background:color-mix(in srgb,var(--ve) 22%,transparent);color:var(--ve)}.cal .p1{background:color-mix(in srgb,var(--mal) 22%,transparent);color:var(--mal)}.cal .n1{background:var(--alta)}.cal [aria-pressed=true]{border-color:var(--ink)}
@@ -71,7 +72,7 @@ dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:720px;max-heig
 <script>/* entrada en cada apertura; se quita al tocarla y nunca bloquea la app */
 (()=>{const i=document.getElementById('intro'),q=()=>{i.classList.add('fin');setTimeout(()=>i.remove(),400)};i.onclick=q;setTimeout(q,1850);
 /* si el teléfono guardó una versión vieja, carga la nueva una sola vez */
-const V='20261223011612';fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():V).then(t=>{t=t.trim();if(t===V)return;let y;try{y=sessionStorage.getItem('ver');sessionStorage.setItem('ver',t)}catch{return}if(y!==t)location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{});
+const V='20261223012351';fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():V).then(t=>{t=t.trim();if(t===V)return;let y;try{y=sessionStorage.getItem('ver');sessionStorage.setItem('ver',t)}catch{return}if(y!==t)location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{});
 /* al volver después de 15 minutos se recarga: cuotas y bajas frescas */
 let h=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)h=Date.now();else if(h&&Date.now()-h>9e5)location.reload()})})()</script>
 <header class="top"><div class="w"><div class="mar"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#0B0F14"/><rect x="14" y="16" width="72" height="48" rx="4" fill="none" stroke="#fff" stroke-width="5"/><g fill="#1A8FDB"><rect x="35" y="44" width="8" height="12" rx="2"/><rect x="46" y="36" width="8" height="20" rx="2"/><rect x="57" y="27" width="8" height="29" rx="2"/></g><path d="M34 73l5 16M66 73l-5 16M45 75l2 14M55 75l-2 14M37 81h26" stroke="#C4CED4" stroke-width="2.6" stroke-linecap="round" fill="none"/><ellipse cx="50" cy="68" rx="19" ry="5" fill="#0B0F14" stroke="#1A8FDB" stroke-width="5"/></svg><div><h1>NBPicks</h1><small id="dia"></small></div></div><button class="red" id="bay" aria-label="¿Cómo se usa?">?</button></div></header>
@@ -87,8 +88,8 @@ let h=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)h=D
 <div class="caja"><label for="paga">¿Cuánto te paga tu casa por esta línea?</label><input id="paga" inputmode="decimal" placeholder="1.90"></div></div>
 <p class="n" id="pie" style="margin:24px 0 8px"></p></main>
 <nav class="nav" aria-label="Secciones"><div><button id="t-inicio"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Inicio</button><button id="t-valor"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5v17M6 6c3 3.5 3 8.500 0 12M18 6c-3 3.5-3 8.500 0 12"/></svg>Picks</button><button id="t-partidos"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14M3 9h3v6H3M21 9h-3v6h3"/></svg>Partidos</button><button id="t-resultados"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg>Resultados</button></div></nav>
-<dialog id="hoja" aria-labelledby="hti"><div class="hj"><div class="cab"><h2 id="hti"></h2><button class="red" id="hx" aria-label="Cerrar">×</button></div><div id="hc"></div></div></dialog>
-<script src="reglas.js"></script><script src="contexto.js"></script><script src="motor.js"></script>
+<div id="aviso" role="status"></div><dialog id="hoja" aria-labelledby="hti"><div class="hj"><div class="cab"><h2 id="hti"></h2><button class="red" id="hx" aria-label="Cerrar">×</button></div><div id="hc"></div></div></dialog>
+<script src="reglas.js"></script><script src="contexto.js"></script><script src="lesiones.js"></script><script src="motor.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),X=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),pc=x=>Math.round(100*x)+'%';
@@ -128,7 +129,7 @@ function ev(o){if(!o.q)return null;const p=pm(o),x=ref(o),mk=x?x.j:1/o.q/F.marge
 /* Quién juega: lo que la persona marca vale para esta jornada y recalcula a sus compañeros */
 let QJ={};const cE={};
 const original=new Map();
-function recalcula(eq){const R=Contexto.quien(F,eq,QJ),hay=R.some(r=>r.fijo);for(const id in F.jugadores){const j=F.jugadores[id];if(j.eq!==eq||!j.pf)continue;
+function recalcula(eq){const R=Contexto.quien(F,eq,QJ),hay=VIVA.has(eq)||R.some(r=>r.fijo);for(const id in F.jugadores){const j=F.jugadores[id];if(j.eq!==eq||!j.pf)continue;
  if(!original.has(id))original.set(id,{min:j.min,alt:F.props.filter(p=>p.id===id).map(p=>[p,p.alt])});const z=original.get(id);
  if(!hay){j.min=z.min;for(const[p,a]of z.alt)p.alt=a}else{const a=Contexto.ajuste(j.pf.min,Contexto.vacante(R,id,j.base),j.riv),sim=Motor.simularJugador(j.pf,{minProyectados:a.min,rival:a.f},j.sem);j.min=a.min;for(const[p]of z.alt)p.alt=Motor.tablaMercado(sim[p.m],p.m,p.linea)}}
  for(const k in S)delete S[k];for(const k in cE)delete cE[k]}
@@ -272,6 +273,16 @@ $('flt').onclick=e=>{const v=e.target.closest('[data-ver]');if(v){const x=$('flt
 $('flt').onchange=e=>{const k=e.target.dataset.fl;if(k){FL[k]=e.target.value;graf();filtros()}};
 function pintaG(){const o=D,m=!!mio(o);$('gd').hidden=!abierto(o);$('gd').setAttribute('aria-pressed',m);$('gd').setAttribute('aria-label',m?'Quitar de mis picks':o.q?`Guardar a ${o.q.toFixed(2)}`:'Escribe cuánto te pagan para guardarla');$$('gd',ICO)}
 
+/* reporte de lesiones consultado desde el teléfono en cada apertura; si falla, queda el de la última actualización */
+const VIVA=new Set();let horaL=null;
+function avisa(t){$('aviso').textContent=t;$('aviso').classList.add('ve');setTimeout(()=>$('aviso').classList.remove('ve'),6000)}
+async function frescas(){const les=await Lesiones.descargar(1);if(!les)return;horaL=new Date();const eqs=new Set(),nom=[];
+ for(const e in F.rotacion||{})for(const r of F.rotacion[e]){if(r.p0==null)continue;const l=les[r.id]||null,p=+Lesiones.corregir(r.p0,l,F.dia,r.li).toFixed(2),t=x=>x>=.75?2:x>=.45?1:0;r.les=l&&l.slice(0,2);if(Math.abs(p-r.p)<.02)continue;
+  if(t(p)!==t(r.p)&&r.v[0]>=24)nom.push([corta(r.n),['juega','en duda','fuera'][t(p)]]);r.p=p;eqs.add(e);const j=F.jugadores[r.id];if(j)j.fuera=p>=.9?1:0}
+ F.lesiones=true;for(const e of eqs){VIVA.add(e);recalcula(e)}pieL();
+ if(eqs.size){const a=document.activeElement;if(!(a&&/INPUT|SELECT/.test(a.tagName))&&!$('hoja').open){const y=scrollY;ir(true);scrollTo(0,y)}if(nom.length)avisa('Novedades: '+nom.slice(0,3).map(x=>x.join(' ')).join(', ')+(nom.length>3?` y ${nom.length-3} más`:'')+'. Picks recalculados.')}}
+const pieL=()=>{if(horaL&&$('hl'))$('hl').textContent=`Lesiones según ESPN, consultadas a las ${horaL.toLocaleTimeString('es-CR',{timeZone:'America/Costa_Rica',hour:'numeric',minute:'2-digit'})}`};
+
 /* Mejores líneas de un partido. Con cuota: por valor. Sin cuota: la línea que el modelo da cerca de 60%, primero donde la tendencia coincide */
 let modo='e';
 function opciones(g){const out=[],hit=o=>{const c=(a)=>a.filter(x=>ok(o,x.v)).length/(a.length||1);let h=c(o.js.slice(0,10));if(o.m==='total')h=(h+c(serie(`e-${g.id}-${o.rival}-total-${o.et}`).js.slice(0,10)))/2;return h},
@@ -338,8 +349,8 @@ fetch('feed.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}
  const med=a=>{a=a.filter(Boolean).sort((x,y)=>x-y);return a.length?a[a.length>>1]:null};
  for(const k in d.cq){const un=/-(hcp|gana)-/.test(k),hc=/-hcp-/.test(k);CQ[k]=d.cq[k].flatMap(([L,ov,un1,j,n,fi,ot])=>[['o',0,ov,j],['u',1,un1,1-j]].filter(z=>!un||z[0]==='o').map(([l,i,b,jj])=>{const v=Object.values(ot).map(z=>z[i]).filter(Boolean),q=b||med(v);return q?{L:hc?-L:L,l,q,j:jj,n,firme:!!fi,casa:b?'Bet365':'',nv:v.length,otras:Object.fromEntries(Object.entries(ot).map(([a,z])=>[a,z[i]]))}:null}).filter(Boolean))}
  $$('fp','<option value="">Partidos</option>'+d.partidos.map(g=>`<option value="${X(g.id)}">${X(g.visita)} @ ${X(g.local)}</option>`).join(''));$$('fm','<option value="">Básicos</option><option value="*">Todos</option>'+Object.entries(MK).map(([k,v])=>`<option value="${k}">${may(v)}</option>`).join(''));
- const viejo=(Date.now()-new Date(d.generado))/36e5>36;$('pie').textContent=`${viejo?'Atención: datos desactualizados. ':''}${d.horaCuotas?'Cuotas tomadas el '+new Date(d.horaCuotas).toLocaleString('es-CR',{timeZone:'America/Costa_Rica',dateStyle:'medium',timeStyle:'short'})+' Pueden haber cambiado. ':'Sin cuotas por ahora. '}Actualizado ${new Date(d.generado).toLocaleString('es-CR',{timeZone:'America/Costa_Rica',dateStyle:'medium',timeStyle:'short'}).replace(/\.$/,'')}. Estadísticas de SportsDataverse hasta el ${d.datosHasta}. ${d.lesiones?'Lesiones según ESPN':'Sin reporte de lesiones'}: confirma siempre antes de jugar. No es una recomendación de apuesta. Solo para mayores de edad.`;
+ const viejo=(Date.now()-new Date(d.generado))/36e5>36;$('pie').innerHTML=`${viejo?'Atención: datos desactualizados. ':''}${d.horaCuotas?'Cuotas tomadas el '+new Date(d.horaCuotas).toLocaleString('es-CR',{timeZone:'America/Costa_Rica',dateStyle:'medium',timeStyle:'short'})+' Pueden haber cambiado. ':'Sin cuotas por ahora. '}Actualizado ${new Date(d.generado).toLocaleString('es-CR',{timeZone:'America/Costa_Rica',dateStyle:'medium',timeStyle:'short'}).replace(/\.$/,'')}. Estadísticas de SportsDataverse hasta el ${d.datosHasta}. <span id="hl">${d.lesiones?'Lesiones según ESPN':'Sin reporte de lesiones'}</span>: confirma siempre antes de jugar. No es una recomendación de apuesta. Solo para mayores de edad.`;
  try{const z=JSON.parse(lee('qj-'+d.dia)||'{}');for(const e in F.rotacion||{})if(F.rotacion[e].some(r=>r.id in z)){QJ=z;recalcula(e)}}catch{}
- ir()}).catch(e=>{console.error(e);$$('ini','<p>No se pudieron cargar los datos. Revisa tu conexión y vuelve a abrir la app.</p>')});
+ ir();frescas().catch(()=>{})}).catch(e=>{console.error(e);$$('ini','<p>No se pudieron cargar los datos. Revisa tu conexión y vuelve a abrir la app.</p>')});
 }
 </script></body></html>

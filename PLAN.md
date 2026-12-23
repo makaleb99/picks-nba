@@ -66,10 +66,17 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 - Escenario en contra (8% o más): superaron su promedio de 10 juegos en puntos el 32%; normal, 46%; muy a favor, 49%. Avisa mejor lo malo que lo bueno. Un pick bueno no puede tener el escenario en contra (`signo`, límites 1.04 y 0.96).
 - Si se supiera con certeza quién falta, el error de puntos bajaría 2.2% en vez de 1.3%. Por eso existe "¿Quién juega?": lo que marca la persona se guarda en su teléfono (`qj-<día>`) y recalcula con `web/motor.js`, una copia de `motor-nba.cjs` que escribe el generador.
 - Probabilidad de faltar según juegos seguidos sin jugar: medida. Correcciones por cuotas (con línea: máximo 10%; figura sin línea: mínimo 50%): **suposición sin comprobar**, revísala con el registro.
-- Lesiones: `lesiones.cjs` lee la página pública de ESPN (Mario lo autorizó el 23-dic-2026). "Out" cuenta 97% (60% si la fecha estimada de regreso ya llegó), "Day-To-Day" 50% o 25% con líneas abiertas. Esos números son suposición: mídelos con el registro. Con 90% o más el jugador no se proyecta ni sale en picks. Si ESPN falla, sigue la estimación propia. La página no es una API oficial y puede cambiar.
+- Lesiones: `web/lesiones.js` lee la página pública de ESPN (Mario lo autorizó el 23-dic-2026). "Out" cuenta 97% (60% si la fecha estimada de regreso ya llegó), "Day-To-Day" 50% o 25% con líneas abiertas. Esos números son suposición: mídelos con el registro. Con 90% o más el jugador no se proyecta ni sale en picks. Si ESPN falla, sigue la estimación propia. La página no es una API oficial y puede cambiar.
 - Rebotes y asistencias "potenciales" oficiales vienen de NBA.com, que bloquea servidores. Se muestran sustitutos de box score (uso, % de rebotes disponibles, % de canastas asistidas) y no entran en la probabilidad. No los llames "potenciales".
 - Los marcadores de equipo todavía no consideran bajas.
 - Bet365 ya no cuenta para el precio justo. Cada pick guarda `q0`/`j0` (primera cuota y precio justo) y `q`/`j` (últimos antes del partido) para medir si el mercado se mueve a favor.
+
+## Seguimiento y mejora (23-dic-2026, pedido por Mario)
+
+- `aprender.cjs` guarda la última foto antes del partido de todas las líneas de jugador con mercado firme (unas 2,000 en una noche de 15 partidos) y las califica en `historial/lineas/AAAA-MM.csv`. `node aprender.cjs` imprime el informe por mercado y por rango.
+- Las líneas de un mismo partido y jugador están relacionadas: juzga por número de partidos, no solo de líneas.
+- No cambies el modelo por un mal día. Un cambio (peso 35%, probabilidades de ausencia, quitar mercados) exige 100 partidos o más, mejorar también en días que no se usaron para ajustarlo y la aprobación de Mario.
+- GitHub se salta la mayoría de las ejecuciones programadas (2 de unas 15 el 22-dic). Por eso la app vuelve a consultar las lesiones de ESPN al abrirse y recalcula en el teléfono. El registro oficial de picks sigue usando la última ejecución del servidor.
 
 ## Diseño (23-dic-2026, pedido por Mario; reemplaza el anterior)
 
