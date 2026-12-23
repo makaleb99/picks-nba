@@ -45,6 +45,10 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 - **Marcador personal, pedido por Mario:** "Mis picks" vive en el teléfono de cada persona (localStorage `mis`) y se califica ahí con `web/cajas.json` (últimos 40 días). No hay cuentas ni servidor. Hay respaldo para copiar y restaurar. No cambies el formato de `mis` sin convertir lo ya guardado.
 - **Palabras que Mario entiende:** "Paga" contra "Mínimo". No usar "Pagaría", "Debe pagar", "valor" ni "EV" en pantalla. No mostrar precios estimados.
 - Las cuotas se piden desde 22 horas antes del partido y, si alcanza el cupo, otra vez cerca del inicio.
+- **Solo picks con respaldo de tendencia, pedido por Mario.** `web/reglas.js` (compartido por la app y `resultados.cjs`): 7 de los últimos 10, 60% de los últimos 20 y 55% de la temporada, con 10 juegos o más. Se muestran y registran los 15 mejores por jornada; el resto queda en "Ver otras".
+- La tendencia sí aporta: en 2026-27, líneas que el modelo daba cerca de 70% se cumplieron 77% cuando venían de 9 o 10 de 10, y 65% con 4 o menos. Pendiente: incorporarla a `calibrar` y comprobarla con otra temporada.
+- **Bet365 no ofrece "Menos de" en props de jugador donde juega Mario**, aunque la API lo reporte. `resumir()` lo descarta y usa la mediana de las otras casas.
+- Las versiones por país de una casa (bet365.de, bet365.fr) cuentan como una sola.
 - Diseño propio: no copiar la apariencia, logos ni fotos de otras apps.
 
 ## Cómo trabajar con Mario

@@ -65,7 +65,12 @@ function mapaMercados(a) {
 }
 
 // Precio justo del mercado: mediana sin margen de las casas que ofrecen ambos lados
-function resumir(f, x) {
+function resumir(f0, x) {
+  // Una sola versión por marca: bet365.de, bet365.fr, etc. no son casas distintas
+  const uno = {}; for (const [k, v] of Object.entries(f0.c)) { const m = k.split('.')[0].replace(/-[a-z]{2}$/, ''); if (!uno[m] || k === m) uno[m] = v; }
+  const f = { ...f0, c: uno };
+  // Bet365 no ofrece "Menos de" en props de jugador donde juega Mario, aunque la API lo reporte
+  if (f.t === 'j' && uno[PRINCIPAL]) uno[PRINCIPAL] = [uno[PRINCIPAL][0], null];
   const pares = new Map(), solo = [[], []];
   for (const [casa, [a, b]] of Object.entries(f.c)) {
     if (a && b) { const mg = 1 / a + 1 / b; if (mg > 1 && mg < 1.15) pares.set(`${a}|${b}`, (1 / a) / mg); }
@@ -127,5 +132,6 @@ async function main() {
   fs.writeFileSync(path.join(__dirname, 'cuotas.json'), JSON.stringify(out));
   console.log(`cuotas.json: ${out.length} líneas, ${out.filter((c) => c.firme).length} con 3 casas o más, ${out.filter((c) => c.over || c.under).length} en Bet365`);
 }
-if (require.main === module) main().catch((e) => { console.error(limpio(e.message)); process.exit(1); });
+if (require.main === module && process.argv[2] === 'local') { const o = leer('odds.json', {}); fs.writeFileSync(path.join(__dirname, 'cuotas.json'), JSON.stringify(Object.values(o).flatMap((x) => x.r.flatMap((f) => resumir(f, { ...x, hora: new Date(x.t).toISOString() }) || [])))); }
+else if (require.main === module) main().catch((e) => { console.error(limpio(e.message)); process.exit(1); });
 module.exports = { compactar, mapaMercados, resumir };
