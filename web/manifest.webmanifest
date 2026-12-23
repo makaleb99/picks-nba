@@ -1,12 +1,12 @@
 {
- "name": "Picks NBA",
- "short_name": "Picks NBA",
+ "name": "Tablero",
+ "short_name": "Tablero",
  "lang": "es",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#121827",
- "theme_color": "#121827",
+ "background_color": "#0b0f14",
+ "theme_color": "#0b0f14",
  "icons": [
   {
    "src": "icono-180.png",
