@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const CLAVE = process.env.ODDSPAPI_KEY, BASE = 'https://api.oddspapi.io/v4', DIR = path.join(__dirname, '.cache-cuotas');
-const RESERVA = 10, H = 36e5, AHORA = Date.now();
+const RESERVA = 10, H = 36e5, AHORA = Date.now(), FORZAR = Math.min(15, Math.max(0, parseInt(process.env.FORZAR, 10) || 0));
 const PRINCIPAL = 'bet365'; // casa cuyo precio se muestra
 const VISIBLES = { bet365: 'Bet365', pinnacle: 'Pinnacle', draftkings: 'DraftKings', fanduel: 'FanDuel', betano: 'Betano', betsson: 'Betsson', '1xbet': '1xBet', '888sport': '888sport', betmgm: 'BetMGM', caesars: 'Caesars' };
 const FUERA = /prizepicks|underdog|sleeper|predict|polymarket|kalshi|-ex$|exchange|sx\.bet|novig|prophet|anybet|\+/i; // no son casas con margen comparable
@@ -121,8 +121,9 @@ async function main() {
     for (const x of prox) {
       const v = odds[x.id], falta = (x.ini - AHORA) / H, edad = v ? (AHORA - v.t) / H : 99;
       // Primera consulta apenas entra en las próximas 22 horas; con lo que sobre, otra antes del partido
+      const forzado = prox.indexOf(x) < FORZAR && edad > 0.25; // pedido a mano: los primeros N partidos, sin tope diario
       const toca = !v || (edad > 4 && falta < 5);
-      if (!toca || quedan <= 0 || (uso[hoy] || 0) >= porDia) continue;
+      if (quedan <= 0 || (!forzado && (!toca || (uso[hoy] || 0) >= porDia))) continue;
       try { const r = compactar(await gasta('/odds', { fixtureId: x.id, verbosity: 3, language: 'en' }), mer.M); if (r.length) odds[x.id] = { t: AHORA, local: x.local, visita: x.visita, ini: x.ini, r }; console.log(`${x.visita} @ ${x.local}: ${r.length} líneas`); }
       catch (e) { console.log(limpio(e.message)); }
     }

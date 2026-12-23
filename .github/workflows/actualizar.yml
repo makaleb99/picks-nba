@@ -1,6 +1,10 @@
 name: Actualizar picks
 on:
   workflow_dispatch:
+    inputs:
+      forzar:
+        description: Renovar ya las cuotas de los primeros N partidos (gasta N consultas)
+        default: '0'
   push:
     branches: [main]
     paths: ['web/**', '*.cjs', '.github/workflows/actualizar.yml']
@@ -32,6 +36,7 @@ jobs:
       - run: node cuotas-oddspapi.cjs
         env:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          FORZAR: ${{ inputs.forzar }}
       - run: node generar-feed.cjs
       - uses: actions/cache/save@v4
         if: always()
