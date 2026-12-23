@@ -73,7 +73,7 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 
 ## Diseño (23-dic-2026, pedido por Mario; reemplaza el anterior)
 
-- Nombre: **Tablero**. Paleta elegida por Mario con los colores de su equipo, Orlando: fondo negro, azul claro para selección y navegación, plata y blanco; menta = se cumple o paga bien, coral = no se cumple, ámbar = duda. Ícono propio: canasta con tres barras. No usar el escudo del equipo. Letra Archivo, 14 px de base. Colores en variables al inicio de `web/index.html`.
+- Nombre: **NBPicks** (elegido por Mario). Paleta elegida por Mario con los colores de su equipo, Orlando: fondo negro, azul claro para selección y navegación, plata y blanco; menta = se cumple o paga bien, coral = no se cumple, ámbar = duda. Ícono propio: canasta con tres barras. No usar el escudo del equipo. Letra Archivo, 14 px de base. Colores en variables al inicio de `web/index.html`.
 - Firma visual: la probabilidad del modelo dibujada como la línea de tres. Equipos con una camiseta propia, igual para todos, en sus dos colores y con la abreviatura. No usar escudos ni logos oficiales (equipos o casas): son marcas registradas y la app es pública. La casa que mejor paga lleva fondo.
 - Inicio (buscador, partidos, picks destacados, rachas vigentes, semana, bajas y dudas), Picks (Mejores / Más probables), Partidos y Resultados, en barra inferior.
 - Detalle: gráfica que puede mostrar minutos, tiros, etc., y filtros de sede, minutos, tipo de rival y con o sin un compañero. Los filtros son de exploración: no cambian la probabilidad.
