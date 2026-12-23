@@ -29,9 +29,12 @@ function leerCsv(t) {
 }
 async function bajar(carpeta, archivo) {
   if (LOCAL) return leerCsv(fs.readFileSync(path.join(LOCAL, archivo), 'utf8'));
-  const r = await fetch(BASE + carpeta + '/' + archivo);
-  if (!r.ok) throw new Error(`No se pudo descargar ${archivo}: ${r.status}`);
-  return leerCsv(await r.text());
+  let error;
+  for (let i = 0; i < 5; i++) { // el servidor a veces falla unos segundos
+    if (i) await new Promise((ok) => setTimeout(ok, 5000 * 2 ** (i - 1)));
+    try { const r = await fetch(BASE + carpeta + '/' + archivo); if (r.ok) return leerCsv(await r.text()); error = r.status; } catch (e) { error = e.message; }
+  }
+  throw new Error(`No se pudo descargar ${archivo} tras 5 intentos: ${error}`);
 }
 const diaCR = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Costa_Rica' });
 const semilla = (s) => [...s].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);

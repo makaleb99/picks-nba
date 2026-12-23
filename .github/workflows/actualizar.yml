@@ -4,8 +4,9 @@ on:
   push:
     branches: [main]
     paths: ['web/**', '*.cjs', '.github/workflows/actualizar.yml']
-  schedule: # horas en UTC; Costa Rica es UTC-6: 7:17, 11:17, 15:17 y 17:17
-    - cron: '17 13,17,21,23 * * *'
+  schedule: # cada hora de 7:23 a 21:23 en Costa Rica (UTC-6). GitHub atrasa o se salta algunas; las cuotas tienen su propio límite
+    - cron: '23 13-23 * * *'
+    - cron: '23 0-3 * * *'
 permissions:
   contents: read
   pages: write

@@ -96,7 +96,7 @@ async function main() {
     let quedan = s.request_limit - s.request_count - RESERVA;
     const corte = new Date(s.valid_from || AHORA); while (+corte <= AHORA) corte.setUTCMonth(corte.getUTCMonth() + 1);
     const dias = Math.max(1, Math.ceil((+corte - AHORA) / (24 * H))), hoy = new Date(AHORA - 6 * H).toISOString().slice(0, 10), uso = leer('uso.json', {});
-    const porDia = Math.max(3, Math.floor((quedan + (uso[hoy] || 0)) / dias * 1.3));
+    let porDia = Math.max(3, Math.floor((quedan + (uso[hoy] || 0)) / dias * 1.3));
     const gasta = async (...a) => { quedan--; uso[hoy] = (uso[hoy] || 0) + 1; guardar('uso.json', { [hoy]: uso[hoy] }); return pedir(...a); };
     console.log(`Consultas: ${s.request_count} de ${s.request_limit} usadas; faltan ${dias} días; tope de hoy ${porDia}, van ${uso[hoy] || 0}`);
     let mer = leer('mercados.json', null);
@@ -107,6 +107,10 @@ async function main() {
       const f = lista(await gasta('/fixtures', { sportId: 11, from: d(0), to: d(6) })).filter((y) => /^NBA$/i.test(y.tournamentName || ''));
       cal = { t: AHORA, f: f.map((y) => ({ id: y.fixtureId, local: y.participant1Name, visita: y.participant2Name, ini: +new Date(y.startTime) })) }; guardar('partidos.json', cal);
     }
+    // Reparto según el calendario: más consultas en las noches con más partidos
+    const dcr = (t) => new Date(t - 6 * H).toISOString().slice(0, 10), sem = (cal?.f || []).filter((y) => dcr(y.ini) >= hoy), deHoy = sem.filter((y) => dcr(y.ini) === hoy).length;
+    if (sem.length) { const cupo = (quedan + (uso[hoy] || 0)) / dias * Math.min(dias, 7); porDia = Math.max(3, deHoy + 1 <= cupo * deHoy / sem.length * 2 ? deHoy * 2 + 1 : Math.ceil(deHoy * Math.min(1, cupo / sem.length)) + 1); }
+    console.log(`Partidos de hoy: ${deHoy}; próximos días: ${sem.length}; tope ajustado ${porDia}`);
     const prox = (cal?.f || []).filter((y) => y.ini > AHORA + 5 * 6e4 && y.ini < AHORA + 22 * H).sort((a, b) => a.ini - b.ini), doble = porDia >= prox.length * 2 + 1;
     for (const x of prox) {
       const v = odds[x.id], falta = (x.ini - AHORA) / H, edad = v ? (AHORA - v.t) / H : 99;

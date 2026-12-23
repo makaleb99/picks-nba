@@ -17,7 +17,7 @@ App para iPhone, sin costo, que simula partidos de la NBA, muestra tendencias y 
 |---|---|
 | `generar-feed.cjs` | Descarga estadísticas y calendario, proyecta la próxima jornada, evalúa las cuotas y escribe `web/feed.json` |
 | `web/index.html` | App con Picks, Probables y Partidos. Lee `feed.json` |
-| `.github/workflows/actualizar.yml` | Ejecuta todo 4 veces al día y publica. Revisa que las versiones de las acciones sigan vigentes |
+| `.github/workflows/actualizar.yml` | Ejecuta todo cada hora, de 7 a. m. a 9 p. m. y publica. Revisa que las versiones de las acciones sigan vigentes |
 | `cuotas-oddspapi.cjs` | Descarga cuotas, calcula el precio justo y escribe `cuotas.json` |
 
 Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya corre en GitHub y publica en https://makaleb99.github.io/picks-nba/. La Fase 1 está casi completa: falta que Mario compare 5 box scores con NBA.com.
@@ -183,6 +183,7 @@ Acierta 63.1% de los ganadores. El rango que debe contener el 80% de los resulta
 
 ### Problemas conocidos, por resolver en la Fase 2
 - Totales: no aportan sobre el promedio, y en 1C son peores. Proyecta 1.5 a 1.7 puntos de más.
+- Triples de jugadores que casi no tiran de 3: proyecta de más, porque los acerca demasiado al promedio de la liga.
 - Prórrogas: simula 2.4% y ocurre cerca de 4%.
 - Jugadores: proyecta de más en puntos (+0.7) y PRA (+0.9), sin corregir todavía. La exageración en los extremos ya se corrige con `calibrar`, que sirve para principales y alternas. En 2026-27, con unas 27,000 líneas de 63% a 73%, decía 67.8% y ocurrió 67.9%. Con la primera versión, en 2026-27, los picks de puntos con 60% o más decían 64% y ocurrió 65.7% (antes decían 68.2%).
 - Falta usar: rival y ritmo para jugadores, descanso y noches consecutivas, viajes, bajas. Agrega cada factor solo si mejora la prueba.
