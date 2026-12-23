@@ -74,7 +74,7 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 ## Diseño (23-dic-2026, pedido por Mario; reemplaza el anterior)
 
 - Fondo azul noche, acento lila (selección y navegación), menta = se cumple o paga bien, coral = no se cumple, ámbar = duda. Letra Archivo, 14 px de base. Colores en variables al inicio de `web/index.html`.
-- Firma visual: la probabilidad del modelo dibujada como la línea de tres. Equipos con círculo de color y abreviatura; nada de logos ni fotos.
+- Firma visual: la probabilidad del modelo dibujada como la línea de tres. Equipos con una camiseta propia, igual para todos, en sus dos colores y con la abreviatura. No usar escudos ni logos oficiales (equipos o casas): son marcas registradas y la app es pública. La casa que mejor paga lleva fondo.
 - Inicio (buscador, partidos, picks destacados, rachas vigentes, semana, bajas y dudas), Picks (Mejores / Más probables), Partidos y Resultados, en barra inferior.
 - Detalle: gráfica que puede mostrar minutos, tiros, etc., y filtros de sede, minutos, tipo de rival y con o sin un compañero. Los filtros son de exploración: no cambian la probabilidad.
 - "Menos de" sí es pick. Se muestran las casas que lo ofrecen con su cuota; en verde, las que llegan al mínimo. El registro usa la mediana de esas casas.
