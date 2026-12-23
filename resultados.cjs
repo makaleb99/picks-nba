@@ -15,7 +15,7 @@ function elegir(F) {
     const a = k.split('-'), jug = a[0] === 'j', m = jug ? a[2] : a[3], et = jug ? 'final' : a[4], un = m === 'hcp' || m === 'gana';
     let alt, g, eq, rival, nombre, js;
     if (jug) {
-      const p = P.get(k), j = F.jugadores[a[1]]; if (!p || !j) continue;
+      const p = P.get(k), j = F.jugadores[a[1]]; if (!p || !j || j.fuera) continue;
       alt = p.alt; g = F.partidos.find((x) => x.id === j.partido); eq = j.eq; rival = j.rival; nombre = j.n; js = (j.j || []).map((z) => ({ f: z[0], v: valorJ(z, m, F.campos) }));
     } else {
       g = F.partidos.find((x) => x.id === a[1]); if (!g || (m === 'gana' && et !== 'final')) continue;

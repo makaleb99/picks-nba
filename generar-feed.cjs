@@ -4,7 +4,7 @@
 // Mercados de equipo: 'gana' (linea 0), 'hcp', 'total', 'eq'. En 'gana' y 'hcp', over = gana o cubre.
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
-const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs'), R = require('./resultados.cjs'), C = require('./web/contexto.js');
+const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs'), R = require('./resultados.cjs'), C = require('./web/contexto.js'), Le = require('./lesiones.cjs');
 const BASE = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/';
 const LOCAL = process.env.DATOS_DIR; // carpeta con los CSV ya descargados, para pruebas
 const AHORA = process.env.AHORA ? new Date(process.env.AHORA) : new Date();
@@ -130,7 +130,8 @@ async function main() {
     if (p && Math.abs(new Date(p.hora) - c.ini) < 3 * 36e5) (cq[`e-${p.id}-${e}-${c.mercado}-${c.etapa}`] ??= []).push(fila(c));
   }
   // Quién juega: probabilidad de faltar por juegos seguidos sin jugar, corregida con las cuotas publicadas
-  const rotacion = {};
+  const rotacion = {}, les = process.env.LESIONES ? JSON.parse(fs.readFileSync(process.env.LESIONES, 'utf8')) : process.env.HASTA ? null : await Le.descargar();
+  console.log(les ? `Lesiones: ${Object.keys(les).length} jugadores en el reporte de ESPN` : 'Lesiones: sin reporte, se usa la estimación propia');
   for (const p of partidos) {
     const conLinea = new Set(cuotas.filter((c) => c.jugador && Math.abs(new Date(p.hora) - c.ini) < 3 * 36e5).map((c) => norma(c.jugador)));
     const R = [p.local, p.visita].flatMap((e) => X.rotacion(e, dia).map((r) => ({ ...r, eq: e, n: hist.get(r.id).nombre }))), hay = R.filter((r) => conLinea.has(norma(r.n))).length >= 8;
@@ -138,8 +139,9 @@ async function main() {
       const linea = conLinea.has(norma(r.n));
       if (hay && linea) r.p = Math.min(r.p, 0.1); // una casa ya abrió sus líneas: se espera que juegue
       else if (hay && r.v[0] >= 24 && r.v[1] >= 12) r.p = Math.max(r.p, 0.5); // figura sin líneas cuando los demás sí tienen: en duda
+      if (les) r.p = Le.corregir(r.p, les[r.id], dia, linea);
       const f = new Set(hist.get(r.id).juegos.filter((g) => g.fecha >= inicio && g.eq === r.eq).map((g) => g.fecha));
-      (rotacion[r.eq] ??= []).push({ id: r.id, n: r.n, p: red(r.p, 2), racha: r.racha, sl: hay && !linea ? 1 : 0, v: r.v.map((x) => red(x, 2)), f: [...f] });
+      (rotacion[r.eq] ??= []).push({ id: r.id, n: r.n, p: red(r.p, 2), racha: r.racha, sl: hay && !linea ? 1 : 0, les: les?.[r.id] ? les[r.id].slice(0, 2) : null, v: r.v.map((x) => red(x, 2)), f: [...f] });
     }
   }
   for (const e in rotacion) rotacion[e].sort((a, b) => b.v[0] - a.v[0]);
@@ -158,7 +160,7 @@ async function main() {
     const sim = M.simularJugador(pf, { minProyectados: aj.min, rival: aj.f }, sem), esta = h.juegos.filter((g) => g.fecha >= inicio);
     const corto = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, red(v, 4)]));
     const ver = h.juegos.filter((g, n) => n < 20 || g.fecha >= inicio || g.rival === rival);
-    jugadores[id] = { n: h.nombre, eq: u.eq, rival, casa, partido: p.id, min: red(aj.min, 1), pos: h.pos, pf: { ...pf, tasas: corto(pf.tasas) }, base: corto(base), riv: { liga: corto(riv.liga), pos: corto(riv.pos) }, sem, op: esta.length >= 5 ? [oportunidad(esta), oportunidad(esta.slice(0, 5))] : null, j: ver.map((g) => [g.fecha, g.rival, g.casa ? 1 : 0, Math.round(g.min), ...CAMPOS.map((c) => g[c])]) };
+    jugadores[id] = { n: h.nombre, eq: u.eq, rival, casa, partido: p.id, fuera: (rotacion[u.eq] || []).some((r) => r.id === id && r.p >= 0.9) ? 1 : 0, min: red(aj.min, 1), pos: h.pos, pf: { ...pf, tasas: corto(pf.tasas) }, base: corto(base), riv: { liga: corto(riv.liga), pos: corto(riv.pos) }, sem, op: esta.length >= 5 ? [oportunidad(esta), oportunidad(esta.slice(0, 5))] : null, j: ver.map((g) => [g.fecha, g.rival, g.casa ? 1 : 0, Math.round(g.min), ...CAMPOS.map((c) => g[c])]) };
     for (const [k, v] of Object.entries(VALOR)) {
       const u10 = h.juegos.slice(0, 10).map(v), linea = Math.floor(u10.reduce((a, b) => a + b, 0) / u10.length) + 0.5, alt = M.tablaMercado(sim[k], k, linea);
       const cs = (porJug[norma(h.nombre)] || []).filter((c) => c.mercado === k && Math.abs(new Date(p.hora) - c.ini) < 3 * 36e5); if (cs.length) { cq[`j-${id}-${k}`] = cs.map(fila); vistos.add(norma(h.nombre)); }
@@ -166,7 +168,7 @@ async function main() {
     }
   }
   const hasta = previos.at(-1).fecha;
-  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, rotacion, jugadores, props, cq, horaCuotas: cuotas.filter((c) => partidos.some((x) => Math.abs(new Date(x.hora) - c.ini) < 3 * 36e5)).reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
+  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, rotacion, lesiones: !!les, jugadores, props, cq, horaCuotas: cuotas.filter((c) => partidos.some((x) => Math.abs(new Date(x.hora) - c.ini) < 3 * 36e5)).reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
   if (partidos.length && !props.length) throw new Error('Hay partidos pero ninguna proyección: no se publica');
   fs.mkdirSync(path.join(__dirname, 'web'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, 'web', 'feed.json'), JSON.stringify(out));

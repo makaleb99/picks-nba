@@ -66,10 +66,18 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 - Escenario en contra (8% o más): superaron su promedio de 10 juegos en puntos el 32%; normal, 46%; muy a favor, 49%. Avisa mejor lo malo que lo bueno. Un pick bueno no puede tener el escenario en contra (`signo`, límites 1.04 y 0.96).
 - Si se supiera con certeza quién falta, el error de puntos bajaría 2.2% en vez de 1.3%. Por eso existe "¿Quién juega?": lo que marca la persona se guarda en su teléfono (`qj-<día>`) y recalcula con `web/motor.js`, una copia de `motor-nba.cjs` que escribe el generador.
 - Probabilidad de faltar según juegos seguidos sin jugar: medida. Correcciones por cuotas (con línea: máximo 10%; figura sin línea: mínimo 50%): **suposición sin comprobar**, revísala con el registro.
-- NO hay fuente del reporte oficial de lesiones. Agregar una (por ejemplo, la página pública de ESPN) necesita la aprobación de Mario.
+- Lesiones: `lesiones.cjs` lee la página pública de ESPN (Mario lo autorizó el 23-dic-2026). "Out" cuenta 97% (60% si la fecha estimada de regreso ya llegó), "Day-To-Day" 50% o 25% con líneas abiertas. Esos números son suposición: mídelos con el registro. Con 90% o más el jugador no se proyecta ni sale en picks. Si ESPN falla, sigue la estimación propia. La página no es una API oficial y puede cambiar.
 - Rebotes y asistencias "potenciales" oficiales vienen de NBA.com, que bloquea servidores. Se muestran sustitutos de box score (uso, % de rebotes disponibles, % de canastas asistidas) y no entran en la probabilidad. No los llames "potenciales".
 - Los marcadores de equipo todavía no consideran bajas.
 - Bet365 ya no cuenta para el precio justo. Cada pick guarda `q0`/`j0` (primera cuota y precio justo) y `q`/`j` (últimos antes del partido) para medir si el mercado se mueve a favor.
+
+## Diseño (23-dic-2026, pedido por Mario; reemplaza el anterior)
+
+- Fondo azul noche, acento lila (selección y navegación), menta = se cumple o paga bien, coral = no se cumple, ámbar = duda. Letra Archivo, 14 px de base. Colores en variables al inicio de `web/index.html`.
+- Firma visual: la probabilidad del modelo dibujada como la línea de tres. Equipos con círculo de color y abreviatura; nada de logos ni fotos.
+- Inicio (buscador, partidos, picks destacados, rachas vigentes, semana, bajas y dudas), Picks (Mejores / Más probables), Partidos y Resultados, en barra inferior.
+- Detalle: gráfica que puede mostrar minutos, tiros, etc., y filtros de sede, minutos, tipo de rival y con o sin un compañero. Los filtros son de exploración: no cambian la probabilidad.
+- "Menos de" sí es pick. Se muestran las casas que lo ofrecen con su cuota; en verde, las que llegan al mínimo. El registro usa la mediana de esas casas.
 
 ## Cómo trabajar con Mario
 
