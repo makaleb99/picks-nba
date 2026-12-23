@@ -8,7 +8,8 @@ const med = (a) => { a = a.filter(Boolean).sort((x, y) => x - y); return a.lengt
 const SUMA = { pra: ['pts', 'reb', 'ast'], pr: ['pts', 'reb'], pa: ['pts', 'ast'], ra: ['reb', 'ast'], sb: ['stl', 'blk'] };
 function valorJ(z, m, campos) { const c = (n) => z[4 + campos.indexOf(n)]; return SUMA[m] ? SUMA[m].reduce((s, n) => s + c(n), 0) : m === 't2a' ? c('fga') - c('tpa') : m === 't2m' ? c('fgm') - c('tpm') : c(m); }
 
-function elegir(F) {
+// suave: también devuelve candidatos sin ventaja o sin tendencia, para comparar dentro de un partido (nunca se registran)
+function elegir(F, suave = false) {
   const w = F.pesoModelo, cand = [];
   const P = new Map(F.props.map((p) => [`j-${p.id}-${p.m}`, p]));
   for (const [k, filas] of Object.entries(F.cq || {})) {
@@ -34,13 +35,14 @@ function elegir(F) {
         const vis = Object.values(otras).map((z) => z[i]).filter(Boolean), q = b || med(vis);
         if (!q || q < PISO || q > TOPE || (!b && vis.length < 2)) continue;
         const f = w * pm + (1 - w) * mk, ev = f * q - 1;
-        if (Math.abs(pm - mk) > 0.15 || mk * q > 1.06 || ev < MIN_EV) continue;
-        const t = respaldo(js, L, l, F.inicio); if (!t.ok) continue; // la tendencia tiene que acompañar
+        if (Math.abs(pm - mk) > 0.15 || mk * q > 1.06 || ev < (suave ? -0.01 : MIN_EV)) continue;
+        const t = respaldo(js, L, l, F.inicio); if (!t.ok && !suave) continue; // la tendencia tiene que acompañar
         const es = jug ? C.deJugador(F, a[1], m) : null; if (C.signo(es, l) === 'c') continue; // y el escenario no puede ir en contra
-        cand.push({ pt: +t.puntos.toFixed(3), h10: t.h10, es: es ? +es.total.toFixed(3) : null, dia: F.dia, partido: g.id, ini: g.hora, k, nombre, eq, rival, casa: g.local === eq, m, et, L, l, q, fuente: b ? 'Bet365' : 'Otras', j: +mk.toFixed(4), ev: +ev.toFixed(4), p: +f.toFixed(4), tipo: q < CORTE ? 'a' : 'p', grupo: jug ? a[1] : g.id });
+        cand.push({ pt: +t.puntos.toFixed(3), h10: t.h10, ...(suave ? { h20: t.h20, n20: t.n20, ht: t.ht, nt: t.nt, ok: t.ok } : {}), es: es ? +es.total.toFixed(3) : null, dia: F.dia, partido: g.id, ini: g.hora, k, nombre, eq, rival, casa: g.local === eq, m, et, L, l, q, fuente: b ? 'Bet365' : 'Otras', j: +mk.toFixed(4), ev: +ev.toFixed(4), p: +f.toFixed(4), tipo: q < CORTE ? 'a' : 'p', grupo: jug ? a[1] : g.id });
       }
     }
   }
+  if (suave) return cand;
   const v = new Set();
   return cand.sort((x, y) => y.pt - x.pt || y.ev - x.ev).filter((c) => { const k = c.tipo + c.grupo; return !v.has(k) && v.add(k); });
 }

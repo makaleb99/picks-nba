@@ -121,7 +121,7 @@ async function main() {
     for (const x of prox) {
       const v = odds[x.id], falta = (x.ini - AHORA) / H, edad = v ? (AHORA - v.t) / H : 99;
       // Primera consulta apenas entra en las próximas 22 horas; con lo que sobre, otra antes del partido
-      const forzado = prox.indexOf(x) < FORZAR && edad > 0.25; // pedido a mano: los primeros N partidos, sin tope diario
+      const forzado = prox.indexOf(x) < FORZAR && edad > 1; // pedido a mano: los primeros N partidos, sin tope diario
       const toca = !v || (edad > 4 && falta < 5);
       if (quedan <= 0 || (!forzado && (!toca || (uso[hoy] || 0) >= porDia))) continue;
       try { const r = compactar(await gasta('/odds', { fixtureId: x.id, verbosity: 3, language: 'en' }), mer.M); if (r.length) odds[x.id] = { t: AHORA, local: x.local, visita: x.visita, ini: x.ini, r }; console.log(`${x.visita} @ ${x.local}: ${r.length} líneas`); }

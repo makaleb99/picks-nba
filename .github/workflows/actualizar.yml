@@ -38,6 +38,8 @@ jobs:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
           FORZAR: ${{ inputs.forzar }}
       - run: node generar-feed.cjs
+      - run: node por-partido.cjs
+        continue-on-error: true
       - uses: actions/cache/save@v4
         if: always()
         with:
