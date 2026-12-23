@@ -109,13 +109,13 @@ async function main() {
     }
     // Reparto según el calendario: más consultas en las noches con más partidos
     const dcr = (t) => new Date(t - 6 * H).toISOString().slice(0, 10), sem = (cal?.f || []).filter((y) => dcr(y.ini) >= hoy), deHoy = sem.filter((y) => dcr(y.ini) === hoy).length;
-    if (sem.length) { const cupo = (quedan + (uso[hoy] || 0)) / dias * Math.min(dias, 7); porDia = Math.max(3, deHoy + 1 <= cupo * deHoy / sem.length * 2 ? deHoy * 2 + 1 : Math.ceil(deHoy * Math.min(1, cupo / sem.length)) + 1); }
+    if (sem.length) { const cupo = (quedan + (uso[hoy] || 0)) / dias * Math.min(dias, 7); porDia = Math.max(3, Math.min(deHoy * 2, Math.floor(cupo * deHoy / sem.length)) + 1); }
     console.log(`Partidos de hoy: ${deHoy}; próximos días: ${sem.length}; tope ajustado ${porDia}`);
-    const prox = (cal?.f || []).filter((y) => y.ini > AHORA + 5 * 6e4 && y.ini < AHORA + 22 * H).sort((a, b) => a.ini - b.ini), doble = porDia >= prox.length * 2 + 1;
+    const prox = (cal?.f || []).filter((y) => y.ini > AHORA + 5 * 6e4 && y.ini < AHORA + 22 * H).sort((a, b) => a.ini - b.ini);
     for (const x of prox) {
       const v = odds[x.id], falta = (x.ini - AHORA) / H, edad = v ? (AHORA - v.t) / H : 99;
-      // Sobra cuota: una consulta temprano y otra antes del partido. Si no: solo en las últimas 7 horas
-      const toca = !v ? doble || falta < 7 : edad > 4 && falta < 5;
+      // Primera consulta apenas entra en las próximas 22 horas; con lo que sobre, otra antes del partido
+      const toca = !v || (edad > 4 && falta < 5);
       if (!toca || quedan <= 0 || (uso[hoy] || 0) >= porDia) continue;
       try { const r = compactar(await gasta('/odds', { fixtureId: x.id, verbosity: 3, language: 'en' }), mer.M); if (r.length) odds[x.id] = { t: AHORA, local: x.local, visita: x.visita, ini: x.ini, r }; console.log(`${x.visita} @ ${x.local}: ${r.length} líneas`); }
       catch (e) { console.log(limpio(e.message)); }

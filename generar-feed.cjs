@@ -144,6 +144,17 @@ async function main() {
   if (partidos.length && !props.length) throw new Error('Hay partidos pero ninguna proyección: no se publica');
   fs.mkdirSync(path.join(__dirname, 'web'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, 'web', 'feed.json'), JSON.stringify(out));
+  // Datos de los últimos 40 días para que cada persona califique sus propios picks en su teléfono
+  const desde = new Date(+AHORA - 40 * 864e5).toISOString().slice(0, 10), G = {};
+  for (const x of cal) if (x.status_type_completed.toLowerCase() === 'true' && diaCR(x.date) >= desde) {
+    const h = val(x.home_linescores), v = val(x.away_linescores); if (h.length < 4 || v.length < 4) continue;
+    const ac = (q) => [q[0], q[0] + q[1], q.reduce((a, b) => a + b, 0)]; G[x.game_id] = [ac(h), ac(v), {}];
+  }
+  const COL = { pts: 'points', reb: 'rebounds', ast: 'assists', stl: 'steals', blk: 'blocks', tov: 'turnovers', fga: 'field_goals_attempted', fgm: 'field_goals_made', tpa: 'three_point_field_goals_attempted', tpm: 'three_point_field_goals_made', fta: 'free_throws_attempted', ftm: 'free_throws_made' };
+  for (const r of jug) if (G[r.game_id] && +r.minutes > 0) G[r.game_id][2][r.athlete_id] = CAMPOS.map((c) => +r[COL[c]]);
+  for (const id in G) if (!Object.keys(G[id][2]).length) delete G[id]; // aún sin datos de jugadores
+  fs.writeFileSync(path.join(__dirname, 'web', 'cajas.json'), JSON.stringify({ campos: CAMPOS, g: G }));
+
   // Registro de picks y resultados. Si falla, la app se publica igual
   try {
     const HF = path.join(__dirname, 'historial', 'picks.json'); let H = []; try { H = JSON.parse(fs.readFileSync(HF, 'utf8')); } catch { /* primera vez */ }
