@@ -56,4 +56,10 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }
       - id: p
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      # GitHub a veces no encuentra el paquete recién subido: se espera y se reintenta
+      - if: steps.p.outcome == 'failure'
+        run: sleep 30
+      - if: steps.p.outcome == 'failure'
         uses: actions/deploy-pages@v4
