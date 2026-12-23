@@ -1,0 +1,10 @@
+name: Prueba de datos
+on: { push: { branches: [prueba-datos] } }
+permissions: { contents: read }
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node sonda.cjs
