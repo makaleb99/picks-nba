@@ -82,6 +82,7 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 
 - Gráfica: las barras siempre son el resultado contra la línea. Minutos, tiros, etc. van encima como barra con borde y escala propia; nunca reemplazan la línea.
 - Rachas (`todasR`): vigentes desde 3 de 3 y cortadas (un fallo con 6 aciertos o más, dos fallos con 10 o más). Una línea por jugador, mercado y lado. Solo juegos consecutivos.
+- Equipos: filtro "Cara a cara" y tabla de enfrentamientos (temporada pasada y esta), según la etapa que se mira. Informativo.
 - Valor de un pick sencillo: el detalle compara lo que se espera (mezcla 35/65) con lo que la cuota necesita (1/cuota).
 
 ## Combinadas (23-dic-2026, pedido por Mario)
