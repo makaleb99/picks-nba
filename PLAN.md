@@ -78,6 +78,12 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 - No cambies el modelo por un mal día. Un cambio (peso 35%, probabilidades de ausencia, quitar mercados) exige 100 partidos o más, mejorar también en días que no se usaron para ajustarlo y la aprobación de Mario.
 - GitHub se salta la mayoría de las ejecuciones programadas (2 de unas 15 el 22-dic). Por eso la app vuelve a consultar las lesiones de ESPN al abrirse y recalcula en el teléfono. El registro oficial de picks sigue usando la última ejecución del servidor.
 
+## Rachas, gráfica y valor (23-dic-2026, pedido por Mario)
+
+- Gráfica: las barras siempre son el resultado contra la línea. Minutos, tiros, etc. van encima como barra con borde y escala propia; nunca reemplazan la línea.
+- Rachas (`todasR`): vigentes desde 3 de 3 y cortadas (un fallo con 6 aciertos o más, dos fallos con 10 o más). Una línea por jugador, mercado y lado. Solo juegos consecutivos.
+- Valor de un pick sencillo: el detalle compara lo que se espera (mezcla 35/65) con lo que la cuota necesita (1/cuota).
+
 ## Combinadas (23-dic-2026, pedido por Mario)
 
 - `web/combinada.js`: probabilidad conjunta. Partidos distintos: se multiplica. Mismo partido: 40,000 simulaciones con las relaciones medidas en 2025-26 y comprobadas en 2026-27 (mismo jugador muy fuertes, compañeros y rivales casi nulas). Ejemplo 2026-27: puntos y PRA juntos 38% real, 38% calculado, 20% multiplicando.
