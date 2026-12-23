@@ -4,7 +4,7 @@
 // Mercados de equipo: 'gana' (linea 0), 'hcp', 'total', 'eq'. En 'gana' y 'hcp', over = gana o cubre.
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
-const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs');
+const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs'), R = require('./resultados.cjs');
 const BASE = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/';
 const LOCAL = process.env.DATOS_DIR; // carpeta con los CSV ya descargados, para pruebas
 const AHORA = process.env.AHORA ? new Date(process.env.AHORA) : new Date();
@@ -54,6 +54,10 @@ async function main() {
     eq.push(...await bajar('espn_nba_team_boxscores', `team_box_${y}.csv`));
   }
   const cal = await bajar('espn_nba_schedules', `nba_schedule_${temporada}.csv`);
+  if (process.env.HASTA) { // reconstruir un día pasado sin ver el futuro
+    for (const a of [jug, eq]) a.splice(0, a.length, ...a.filter((r) => r.game_date <= process.env.HASTA));
+    for (const x of cal) if (diaCR(x.date) > process.env.HASTA) { x.status_type_completed = 'false'; x.home_linescores = x.away_linescores = ''; }
+  }
   const calAnt = await bajar('espn_nba_schedules', `nba_schedule_${temporada - 1}.csv`);
   const sirve = (r) => ['2', '3'].includes(String(parseInt(r.season_type, 10))) && !['STARS', 'STRIPES', 'WORLD'].includes(r.team_abbreviation);
 
@@ -115,9 +119,10 @@ async function main() {
   // [línea, over, under, justo, casas, firme, otras]
   const fila = (c) => [c.linea, c.over, c.under, c.justo, c.casas, c.firme ? 1 : 0, c.otras];
   for (const c of cuotas) {
+    if (!partidos.some((x) => Math.abs(new Date(x.hora) - c.ini) < 3 * 36e5)) continue; // cuota de otra jornada
     if (c.jugador) { (porJug[norma(c.jugador)] ??= []).push(c); continue; }
     const e = abrev[norma(c.equipo)] || c.equipo, p = partidos.find((x) => x.local === e || x.visita === e);
-    if (p) (cq[`e-${p.id}-${e}-${c.mercado}-${c.etapa}`] ??= []).push(fila(c));
+    if (p && Math.abs(new Date(p.hora) - c.ini) < 3 * 36e5) (cq[`e-${p.id}-${e}-${c.mercado}-${c.etapa}`] ??= []).push(fila(c));
   }
   for (const [id, h] of hist) {
     const u = h.juegos[0], p = partidos.find((x) => x.local === u.eq || x.visita === u.eq);
@@ -130,15 +135,33 @@ async function main() {
     for (const [k, v] of Object.entries(VALOR)) {
       const u10 = h.juegos.slice(0, 10).map(v), alt = {}, linea = Math.floor(u10.reduce((a, b) => a + b, 0) / u10.length) + 0.5, ref = M.probabilidades(sim[k], linea).over;
       for (let x = 0.5; x < 80; x++) { const o = M.calibrar(M.probabilidades(sim[k], x).over, k, ref); if (o < 0.06) break; if (o < 0.94) alt[x] = red(o); }
-      const cs = (porJug[norma(h.nombre)] || []).filter((c) => c.mercado === k); if (cs.length) { cq[`j-${id}-${k}`] = cs.map(fila); vistos.add(norma(h.nombre)); }
+      const cs = (porJug[norma(h.nombre)] || []).filter((c) => c.mercado === k && Math.abs(new Date(p.hora) - c.ini) < 3 * 36e5); if (cs.length) { cq[`j-${id}-${k}`] = cs.map(fila); vistos.add(norma(h.nombre)); }
       props.push({ id, m: k, linea, alt });
     }
   }
   const hasta = previos.at(-1).fecha;
-  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, jugadores, props, cq, horaCuotas: cuotas.reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
+  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, jugadores, props, cq, horaCuotas: cuotas.filter((c) => partidos.some((x) => Math.abs(new Date(x.hora) - c.ini) < 3 * 36e5)).reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
   if (partidos.length && !props.length) throw new Error('Hay partidos pero ninguna proyección: no se publica');
   fs.mkdirSync(path.join(__dirname, 'web'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, 'web', 'feed.json'), JSON.stringify(out));
+  // Registro de picks y resultados. Si falla, la app se publica igual
+  try {
+    const HF = path.join(__dirname, 'historial', 'picks.json'); let H = []; try { H = JSON.parse(fs.readFileSync(HF, 'utf8')); } catch { /* primera vez */ }
+    H = R.registrar(H, out, +AHORA);
+    const pj = new Set(H.filter((c) => !c.res || c.prov).map((c) => c.partido)), cajas = {}, marc = {};
+    for (const r of jug) if (pj.has(r.game_id)) (cajas[r.game_id] ??= {})[r.athlete_id] = +r.minutes > 0 ? { fga: +r.field_goals_attempted, fgm: +r.field_goals_made, tpa: +r.three_point_field_goals_attempted, tpm: +r.three_point_field_goals_made, fta: +r.free_throws_attempted, ftm: +r.free_throws_made, reb: +r.rebounds, ast: +r.assists, stl: +r.steals, blk: +r.blocks, tov: +r.turnovers, pts: +r.points } : null;
+    for (const x of cal) if (pj.has(x.game_id) && x.status_type_completed.toLowerCase() === 'true') marc[x.game_id] = [val(x.home_linescores), val(x.away_linescores)];
+    R.calificar(H, (c) => {
+      const mk = marc[c.partido]; if (!mk) return null;
+      if (c.k[0] === 'j') { const b = cajas[c.partido]; if (!b) return null; const j = b[c.k.split('-')[1]]; return j ? VALOR[c.m](j) : 'fuera'; }
+      const n = { c1: 1, t1: 2, final: 99 }[c.et], t = (q) => q.slice(0, n).reduce((a, b) => a + b, 0); if (mk[0].length < 4) return null;
+      return c.casa ? t(mk[0]) - t(mk[1]) : t(mk[1]) - t(mk[0]);
+    }, +AHORA);
+    H.sort((a, b) => a.ini.localeCompare(b.ini) || b.ev - a.ev);
+    fs.mkdirSync(path.dirname(HF), { recursive: true }); fs.writeFileSync(HF, '[\n' + H.map((c) => JSON.stringify(c)).join(',\n') + '\n]\n');
+    fs.writeFileSync(path.join(__dirname, 'web', 'resultados.json'), JSON.stringify(H));
+    const n = (x) => H.filter((c) => c.res === x).length; console.log(`Historial: ${H.length} picks, ${n('g')} ganados, ${n('p')} perdidos, ${n('d')} devueltos, ${n(null)} pendientes`);
+  } catch (e) { console.log('Sin actualizar resultados:', e.message); }
   const sin = Object.keys(porJug).filter((n) => !vistos.has(n)); if (sin.length) console.log('Jugadores con cuota y sin proyección:', sin.join('; '));
   // Resumen modelo contra mercado, para vigilar que no se separen
   const dif = []; for (const p of props) for (const [L, , , j, , firme] of cq[`j-${p.id}-${p.m}`] || []) if (firme && p.alt[L] != null) dif.push(p.alt[L] - j);

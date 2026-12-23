@@ -8,7 +8,7 @@ on:
     - cron: '23 13-23 * * *'
     - cron: '23 0-3 * * *'
 permissions:
-  contents: read
+  contents: write # guarda historial/picks.json
   pages: write
   id-token: write
 concurrency:
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node motor-nba.test.cjs
+      - run: node motor-nba.test.cjs && node resultados.test.cjs
       - uses: actions/cache/restore@v4
         with:
           path: .cache-cuotas
@@ -38,6 +38,13 @@ jobs:
           path: .cache-cuotas
           key: cuotas-${{ github.run_id }}-${{ github.run_attempt }}
       - run: node generar-feed.cjs
+      - name: Guardar historial
+        continue-on-error: true
+        run: |
+          git add historial
+          git diff --cached --quiet && exit 0
+          git -c user.name="picks-nba" -c user.email="actions@users.noreply.github.com" commit -qm "Historial de picks"
+          git pull -q --rebase && git push -q
       # Registro para la Fase 5: cuotas y proyecciones de cada ejecución
       - uses: actions/upload-artifact@v4
         with:

@@ -1,0 +1,59 @@
+// Guarda los picks "Hay valor" antes de cada partido y los califica cuando hay datos oficiales.
+// Las reglas de elegir() son las mismas que usa web/index.html: si cambias unas, cambia las otras (resultados.test.cjs las vigila).
+'use strict';
+const PISO = 1.3, CORTE = 1.5, TOPE = 3, MIN_EV = 0.03;
+const med = (a) => { a = a.filter(Boolean).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
+
+function elegir(F) {
+  const w = F.pesoModelo, cand = [];
+  const P = new Map(F.props.map((p) => [`j-${p.id}-${p.m}`, p]));
+  for (const [k, filas] of Object.entries(F.cq || {})) {
+    const a = k.split('-'), jug = a[0] === 'j', m = jug ? a[2] : a[3], et = jug ? 'final' : a[4], un = m === 'hcp' || m === 'gana';
+    let alt, g, eq, rival, nombre;
+    if (jug) {
+      const p = P.get(k), j = F.jugadores[a[1]]; if (!p || !j) continue;
+      alt = p.alt; g = F.partidos.find((x) => x.id === j.partido); eq = j.eq; rival = j.rival; nombre = j.n;
+    } else {
+      g = F.partidos.find((x) => x.id === a[1]); if (!g || (m === 'gana' && et !== 'final')) continue;
+      const L = g.local === a[2], t = g.alt[et]; eq = nombre = a[2]; rival = L ? g.visita : g.local;
+      if (m === 'total' || m === 'eq' || et === 'c1') continue; // mercados sin aprobar: nunca son pick
+      alt = m === 'gana' ? { 0: L ? g.ganaLocal : 1 - g.ganaLocal } : L ? t.hcpL : t.hcpV;
+    }
+    if (!g) continue;
+    for (const [L0, ov, un1, just, , firme, otras] of filas) {
+      const L = m === 'hcp' ? -L0 : L0;
+      let po = alt[L]; if (po == null && alt[L - 0.5] != null && alt[L + 0.5] != null) po = alt[L + 0.5] / (1 - (alt[L - 0.5] - alt[L + 0.5]));
+      if (po == null || !firme) continue;
+      for (const [l, i, b, mk, pm] of [['o', 0, ov, just, po], ['u', 1, un1, 1 - just, 1 - po]]) {
+        if (un && l === 'u') continue;
+        const vis = Object.values(otras).map((z) => z[i]).filter(Boolean), q = b || med(vis);
+        if (!q || q < PISO || q > TOPE || (!b && vis.length < 2)) continue;
+        const f = w * pm + (1 - w) * mk, ev = f * q - 1;
+        if (Math.abs(pm - mk) > 0.15 || mk * q > 1.06 || ev < MIN_EV) continue;
+        cand.push({ dia: F.dia, partido: g.id, ini: g.hora, k, nombre, eq, rival, casa: g.local === eq, m, et, L, l, q, fuente: b ? 'Bet365' : 'Otras', ev: +ev.toFixed(4), p: +f.toFixed(4), tipo: q < CORTE ? 'a' : 'p', grupo: jug ? a[1] : g.id });
+      }
+    }
+  }
+  const v = new Set();
+  return cand.sort((x, y) => y.ev - x.ev).filter((c) => { const k = c.tipo + c.grupo; return !v.has(k) && v.add(k); });
+}
+
+// Reemplaza los picks de los partidos que no han empezado. Desde que empieza un partido, sus picks no cambian.
+function registrar(h, F, ahora) {
+  const abiertos = new Set(F.partidos.filter((g) => +new Date(g.hora) > ahora && Object.keys(F.cq || {}).some((k) => k.startsWith(`e-${g.id}-`))).map((g) => g.id));
+  const nuevos = elegir(F).filter((c) => abiertos.has(c.partido)).map(({ grupo, ...c }) => ({ ...c, res: null, v: null }));
+  return [...h.filter((c) => c.res || !abiertos.has(c.partido)), ...nuevos];
+}
+
+// valor(pick): número real, 'fuera' si el jugador no jugó, o null si aún no hay datos
+function calificar(h, valor, ahora) {
+  for (const c of h) {
+    if ((c.res && !c.prov) || +new Date(c.ini) > ahora) continue; // prov: resultado provisional, se confirma con el dato oficial
+    const v = valor(c); if (v != null) delete c.prov; else if (c.prov) continue;
+    if (v === 'fuera') { c.res = 'd'; c.v = null; }
+    else if (v != null) { c.v = v; c.res = v === c.L ? 'd' : (c.l === 'o' ? v > c.L : v < c.L) ? 'g' : 'p'; }
+    else if (ahora - new Date(c.ini) > 7 * 864e5) c.res = 'd'; // aplazado o sin datos en una semana: se devuelve
+  }
+  return h;
+}
+module.exports = { elegir, registrar, calificar };

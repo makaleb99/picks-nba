@@ -78,7 +78,7 @@ function resumir(f, x) {
   else if (solo[1].length) justo = 1 - mediana(solo[1]) / 1.07;
   if (justo == null || justo < 0.2 || justo > 0.8) return null;
   const otras = {}; for (const [s, n] of Object.entries(VISIBLES)) if (f.c[s]) otras[n] = f.c[s];
-  const p = f.c[PRINCIPAL] || [null, null], r = { linea: f.L, over: p[0], under: p[1], justo: +justo.toFixed(4), casas: pares.size, firme, otras, etapa: f.e, hora: x.hora };
+  const p = f.c[PRINCIPAL] || [null, null], r = { linea: f.L, over: p[0], under: p[1], justo: +justo.toFixed(4), casas: pares.size, firme, otras, etapa: f.e, hora: x.hora, ini: x.ini };
   if (f.t === 'j') return [{ ...r, jugador: f.n.includes(',') ? f.n.split(',').map((s) => s.trim()).reverse().join(' ') : f.n, mercado: f.m }];
   const inv = Object.fromEntries(Object.entries(otras).map(([k, v]) => [k, [v[1], v[0]]])), vis = { ...r, over: r.under, under: r.over, justo: +(1 - justo).toFixed(4), otras: inv };
   if (f.m === 'gana') return [{ ...r, equipo: x.local, mercado: 'gana' }, { ...vis, equipo: x.visita, mercado: 'gana' }];

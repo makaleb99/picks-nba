@@ -40,6 +40,8 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 - "Hay valor" exige precio de mercado firme, cuota de hasta 3.00, mercado probado (ganador, hándicap 1T y final, jugadores) y valor >= 3% con 35% modelo + 65% precio justo. Un pick por jugador y uno por partido.
 - "Revisar noticias" si el modelo difiere 15 puntos del mercado o la cuota supera 6% el precio justo.
 - Se revisan miles de cuotas, así que las mejores siempre se verán algo mejores de lo que son. Mide eso en la Fase 5 con el registro que guarda cada ejecución (90 días; expórtalo antes de que venza).
+- **Resultados, pedido por Mario:** `resultados.cjs` guarda en `historial/picks.json` los picks "Hay valor" de cada partido, con la última cuota antes de que empiece; desde ese momento no cambian. Al día siguiente los califica con los datos oficiales. La pestaña muestra ganancia total, aciertos, calendario mensual y detalle por día. Si cambias las reglas de "Hay valor" en `web/index.html`, cámbialas también en `elegir()`.
+- `historial/picks.json` lo escribe GitHub en cada ejecución: haz `git pull --rebase` antes de subir cambios y nunca borres ni edites picks pasados. Los del 22-dic-2026 se reconstruyeron con los datos y cuotas de esa madrugada y coinciden con los 19 que mostró la app.
 - Diseño propio: no copiar la apariencia, logos ni fotos de otras apps.
 
 ## Cómo trabajar con Mario

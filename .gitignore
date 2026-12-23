@@ -2,3 +2,4 @@ web/feed.json
 cuotas.json
 node_modules/
 .cache-cuotas/
+web/resultados.json
