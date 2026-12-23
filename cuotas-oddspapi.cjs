@@ -64,7 +64,8 @@ function mapaMercados(a) {
   return M;
 }
 
-// Precio justo del mercado: mediana sin margen de las casas que ofrecen ambos lados
+// Precio justo del mercado: mediana sin margen de las casas que ofrecen ambos lados.
+// Bet365 queda fuera: es la casa que se evalúa y no debe opinar sobre su propio precio
 function resumir(f0, x) {
   // Una sola versión por marca: bet365.de, bet365.fr, etc. no son casas distintas
   const uno = {}; for (const [k, v] of Object.entries(f0.c)) { const m = k.split('.')[0].replace(/-[a-z]{2}$/, ''); if (!uno[m] || k === m) uno[m] = v; }
@@ -73,7 +74,7 @@ function resumir(f0, x) {
   if (f.t === 'j' && uno[PRINCIPAL]) uno[PRINCIPAL] = [uno[PRINCIPAL][0], null];
   const pares = new Map(), solo = [[], []];
   for (const [casa, [a, b]] of Object.entries(f.c)) {
-    if (a && b) { const mg = 1 / a + 1 / b; if (mg > 1 && mg < 1.15) pares.set(`${a}|${b}`, (1 / a) / mg); }
+    if (a && b && casa !== PRINCIPAL) { const mg = 1 / a + 1 / b; if (mg > 1 && mg < 1.15) pares.set(`${a}|${b}`, (1 / a) / mg); }
     if (a) solo[0].push(1 / a); if (b) solo[1].push(1 / b);
   }
   let justo = null, firme = pares.size >= 3;

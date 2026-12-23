@@ -88,10 +88,10 @@ function perfilJugador(juegos, liga, cfg = CONFIG) {
 // pra PTS+REB+ASI, pr PTS+REB, pa PTS+ASI, ra REB+ASI, sb ROB+BLO
 const MERCADOS = ['min', 'pts', 'reb', 'ast', 'stl', 'blk', 'tov', 'fga', 'fgm', 't2a', 't2m', 'tpa', 'tpm', 'fta', 'ftm', 'pra', 'pr', 'pa', 'ra', 'sb'];
 
-// Corrige el exceso de confianza por mercado. Ajustado con 2025-26, comprobado con 2026-27.
+// Corrige el exceso de confianza por mercado. Ajustado con 2025-26 ya con el contexto (web/contexto.js), comprobado con 2026-27.
 // p: probabilidad simulada de "más de" en la línea; pRef: la misma en la línea de referencia
 // (promedio de los últimos 10 juegos, hacia abajo, más .5). Sirve para líneas principales y alternas.
-const CALIBRACION = {pts: [-0.045, 0.755, 0.949], reb: [0.01, 1.016, 1.098], ast: [-0.014, 0.918, 1.039], stl: [0.001, 1.001, 1.011], blk: [-0.055, 0.935, 0.984], tov: [0.071, 1.1, 1.103], fga: [-0.009, 0.776, 1.098], fgm: [0.001, 0.875, 1.014], t2a: [-0.047, 0.706, 1.054], t2m: [-0.058, 0.802, 1.023], tpa: [-0.03, 1.16, 1.202], tpm: [-0.06, 1.039, 1.031], fta: [-0.206, 0.624, 0.76], ftm: [-0.215, 0.7, 0.795], pra: [-0.01, 0.795, 0.974], pr: [-0.01, 0.804, 0.988], pa: [-0.019, 0.766, 0.97], ra: [0.004, 0.924, 1.041], sb: [-0.006, 1.019, 0.974]};
+const CALIBRACION = {pts: [-0.057, 0.7, 0.946], reb: [0.079, 0.951, 1.083], ast: [-0.047, 0.901, 1.04], stl: [0.016, 0.992, 1.011], blk: [-0.007, 0.94, 0.975], tov: [0.073, 1.064, 1.09], fga: [-0.031, 0.711, 1.103], fgm: [-0.026, 0.789, 1.004], t2a: [-0.049, 0.698, 1.054], t2m: [-0.063, 0.776, 1.017], tpa: [-0.076, 1.11, 1.209], tpm: [-0.087, 1.018, 1.031], fta: [-0.194, 0.593, 0.753], ftm: [-0.207, 0.669, 0.786], pra: [-0.009, 0.71, 0.981], pr: [-0.002, 0.722, 0.982], pa: [-0.035, 0.696, 0.955], ra: [0.04, 0.872, 1.035], sb: [0.032, 1.014, 0.967]};
 function calibrar(p, mercado, pRef = p) {
   const [a, b, c] = CALIBRACION[mercado] || [0, 1, 1], L = (x) => { const q = Math.min(0.985, Math.max(0.015, x)); return Math.log(q / (1 - q)); };
   return 1 / (1 + Math.exp(-(a + b * L(pRef) + c * (L(p) - L(pRef)))));
@@ -188,4 +188,14 @@ function percentil(sim, q) {
   return s[Math.floor(q * (s.length - 1))];
 }
 
-module.exports = { CONFIG, MERCADOS, calibrar, crearRng, perfilJugador, simularJugador, ratingsEquipos, simularPartido, probabilidades, evaluar, percentil };
+// Probabilidad calibrada de "más de" en cada línea de un mercado. ref: línea del promedio de los últimos 10
+function tablaMercado(sim, mercado, ref) {
+  const n = sim.length, c = new Uint32Array(200), out = {}; let o = n; // valores enteros, líneas en .5
+  for (const v of sim) c[Math.min(199, v)]++;
+  const sobre = []; for (let v = 0; v < 80; v++) { o -= c[v]; sobre[v] = o / n; }
+  const r = sobre[ref - 0.5];
+  for (let v = 0; v < 80; v++) { const p = calibrar(sobre[v], mercado, r); if (p < 0.06) break; if (p < 0.94) out[v + 0.5] = +p.toFixed(3); }
+  return out;
+}
+
+module.exports = { tablaMercado, CONFIG, MERCADOS, calibrar, crearRng, perfilJugador, simularJugador, ratingsEquipos, simularPartido, probabilidades, evaluar, percentil };

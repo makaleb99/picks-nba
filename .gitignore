@@ -4,3 +4,4 @@ node_modules/
 .cache-cuotas/
 web/resultados.json
 web/cajas.json
+web/motor.js

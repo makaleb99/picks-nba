@@ -51,6 +51,26 @@ Probado con datos ya descargados y con la jornada del 22-dic-2026. La tarea ya c
 - Las versiones por país de una casa (bet365.de, bet365.fr) cuentan como una sola.
 - Diseño propio: no copiar la apariencia, logos ni fotos de otras apps.
 
+## Contexto del partido (23-dic-2026, pedido por Mario)
+
+`web/contexto.js` lo comparten el generador, `resultados.cjs` y la app. Se ajustó con 2025-26 y se comprobó con 6,079 proyecciones de 2026-27, usando solo lo conocido antes de cada partido.
+
+| Factor | Resultado | Decisión |
+|---|---|---|
+| Compañeros ausentes o que vuelven | El que más aporta. RMSE de puntos 6.544 a 6.465 y sesgo +0.73 a +0.30 con todo el ajuste | En la probabilidad |
+| Lo que permite el rival, total y por posición | Mejora pequeña | En la probabilidad, a la mitad de fuerza |
+| Ritmo, tiros fallados del rival, descanso, localía | Sin mejora | Fuera |
+| Tendencia de los últimos 10 | Con el contexto ya casi no agrega | Solo como filtro |
+
+- Mejoran la pérdida logarítmica los 19 mercados (promedio 0.5694 a 0.5643). `CALIBRACION` se rehízo con el contexto: si cambias uno, recalibra el otro.
+- Escenario en contra (8% o más): superaron su promedio de 10 juegos en puntos el 32%; normal, 46%; muy a favor, 49%. Avisa mejor lo malo que lo bueno. Un pick bueno no puede tener el escenario en contra (`signo`, límites 1.04 y 0.96).
+- Si se supiera con certeza quién falta, el error de puntos bajaría 2.2% en vez de 1.3%. Por eso existe "¿Quién juega?": lo que marca la persona se guarda en su teléfono (`qj-<día>`) y recalcula con `web/motor.js`, una copia de `motor-nba.cjs` que escribe el generador.
+- Probabilidad de faltar según juegos seguidos sin jugar: medida. Correcciones por cuotas (con línea: máximo 10%; figura sin línea: mínimo 50%): **suposición sin comprobar**, revísala con el registro.
+- NO hay fuente del reporte oficial de lesiones. Agregar una (por ejemplo, la página pública de ESPN) necesita la aprobación de Mario.
+- Rebotes y asistencias "potenciales" oficiales vienen de NBA.com, que bloquea servidores. Se muestran sustitutos de box score (uso, % de rebotes disponibles, % de canastas asistidas) y no entran en la probabilidad. No los llames "potenciales".
+- Los marcadores de equipo todavía no consideran bajas.
+- Bet365 ya no cuenta para el precio justo. Cada pick guarda `q0`/`j0` (primera cuota y precio justo) y `q`/`j` (últimos antes del partido) para medir si el mercado se mueve a favor.
+
 ## Cómo trabajar con Mario
 
 - Es analista de datos (Power BI, Tableau, Excel), pero no programa. Explica en español, con pasos numerados y sin jerga.

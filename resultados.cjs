@@ -1,7 +1,7 @@
 // Guarda los picks "Hay valor" antes de cada partido y los califica cuando hay datos oficiales.
 // Las reglas de elegir() son las mismas que usa web/index.html: si cambias unas, cambia las otras (resultados.test.cjs las vigila).
 'use strict';
-const { respaldo, MAX_DIA } = require('./web/reglas.js');
+const { respaldo, MAX_DIA } = require('./web/reglas.js'), C = require('./web/contexto.js');
 const PISO = 1.3, CORTE = 1.5, TOPE = 3, MIN_EV = 0.03;
 const med = (a) => { a = a.filter(Boolean).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
 
@@ -36,7 +36,8 @@ function elegir(F) {
         const f = w * pm + (1 - w) * mk, ev = f * q - 1;
         if (Math.abs(pm - mk) > 0.15 || mk * q > 1.06 || ev < MIN_EV) continue;
         const t = respaldo(js, L, l, F.inicio); if (!t.ok) continue; // la tendencia tiene que acompañar
-        cand.push({ pt: +t.puntos.toFixed(3), h10: t.h10, dia: F.dia, partido: g.id, ini: g.hora, k, nombre, eq, rival, casa: g.local === eq, m, et, L, l, q, fuente: b ? 'Bet365' : 'Otras', ev: +ev.toFixed(4), p: +f.toFixed(4), tipo: q < CORTE ? 'a' : 'p', grupo: jug ? a[1] : g.id });
+        const es = jug ? C.deJugador(F, a[1], m) : null; if (C.signo(es, l) === 'c') continue; // y el escenario no puede ir en contra
+        cand.push({ pt: +t.puntos.toFixed(3), h10: t.h10, es: es ? +es.total.toFixed(3) : null, dia: F.dia, partido: g.id, ini: g.hora, k, nombre, eq, rival, casa: g.local === eq, m, et, L, l, q, fuente: b ? 'Bet365' : 'Otras', j: +mk.toFixed(4), ev: +ev.toFixed(4), p: +f.toFixed(4), tipo: q < CORTE ? 'a' : 'p', grupo: jug ? a[1] : g.id });
       }
     }
   }
@@ -50,6 +51,9 @@ function registrar(h, F, ahora) {
   const fijos = h.filter((c) => c.res || !abiertos.has(c.partido)), quedan = {};
   // Los 15 mejores de la jornada, contando los de partidos que ya empezaron; principales y alternas por separado
   const nuevos = elegir(F).filter((c) => abiertos.has(c.partido)).filter((c) => { const k = c.tipo; quedan[k] ??= MAX_DIA - fijos.filter((z) => z.dia === F.dia && z.tipo === k).length; return quedan[k]-- > 0; }).map(({ grupo, ...c }) => ({ ...c, res: null, v: null }));
+  // q0 y j0: cuota y precio justo la primera vez que salió; q y j: los últimos antes del partido. Sirven para medir si el mercado nos da la razón
+  const clave = (c) => [c.partido, c.k, c.L, c.l].join('|'), antes = new Map(h.map((c) => [clave(c), c]));
+  for (const c of nuevos) { const a = antes.get(clave(c)); c.q0 = a?.q0 ?? c.q; c.j0 = a?.j0 ?? c.j; }
   return [...fijos, ...nuevos];
 }
 

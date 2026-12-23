@@ -4,7 +4,7 @@
 // Mercados de equipo: 'gana' (linea 0), 'hcp', 'total', 'eq'. En 'gana' y 'hcp', over = gana o cubre.
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
-const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs'), R = require('./resultados.cjs');
+const M = require('./motor-nba.cjs'), S = require('./simulador-partido.cjs'), R = require('./resultados.cjs'), C = require('./web/contexto.js');
 const BASE = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/';
 const LOCAL = process.env.DATOS_DIR; // carpeta con los CSV ya descargados, para pruebas
 const AHORA = process.env.AHORA ? new Date(process.env.AHORA) : new Date();
@@ -62,16 +62,21 @@ async function main() {
   const sirve = (r) => ['2', '3'].includes(String(parseInt(r.season_type, 10))) && !['STARS', 'STRIPES', 'WORLD'].includes(r.team_abbreviation);
 
   // Historial de jugadores
+  const X = C.crear(), porDia = new Map(), totEq = {}; // contexto: ausencias y rival
   const hist = new Map(), L = {}, sum = (k, v) => { L[k] = (L[k] || 0) + v; };
   for (const r of jug.filter((x) => sirve(x) && +x.minutes > 0).sort((a, b) => a.game_date.localeCompare(b.game_date))) {
-    const j = { fecha: r.game_date, eq: r.team_abbreviation, rival: r.opponent_team_abbreviation, casa: r.home_away === 'home',
+    const j = { gid: r.game_id, fecha: r.game_date, eq: r.team_abbreviation, rival: r.opponent_team_abbreviation, casa: r.home_away === 'home',
       min: +r.minutes, fga: +r.field_goals_attempted, fgm: +r.field_goals_made, tpa: +r.three_point_field_goals_attempted, tpm: +r.three_point_field_goals_made,
       fta: +r.free_throws_attempted, ftm: +r.free_throws_made, reb: +r.rebounds, ast: +r.assists, stl: +r.steals, blk: +r.blocks, tov: +r.turnovers, pts: +r.points };
-    if (!hist.has(r.athlete_id)) hist.set(r.athlete_id, { nombre: r.athlete_display_name, juegos: [] });
+    if (!hist.has(r.athlete_id)) hist.set(r.athlete_id, { nombre: r.athlete_display_name, juegos: [], pos: C.posicion(r.athlete_position_abbreviation) });
     hist.get(r.athlete_id).juegos.unshift(j);
+    if (!porDia.has(j.fecha)) porDia.set(j.fecha, []);
+    porDia.get(j.fecha).push({ ...j, id: r.athlete_id, a2: j.fga - j.tpa, a3: j.tpa, pos: C.posicion(r.athlete_position_abbreviation) });
+    const te = (totEq[j.gid + j.eq] ??= { min: 0, uso: 0, reb: 0, fgm: 0, rival: j.gid + j.rival }); te.min += j.min; te.uso += j.fga + 0.44 * j.fta + j.tov; te.reb += j.reb; te.fgm += j.fgm;
     sum('min', j.min); sum('a2', j.fga - j.tpa); sum('m2', j.fgm - j.tpm); sum('a3', j.tpa); sum('m3', j.tpm);
     for (const k of ['fta', 'ftm', 'reb', 'ast', 'stl', 'blk', 'tov']) sum(k, j[k]);
   }
+  for (const filas of porDia.values()) X.dia(filas);
   const liga = { p2: L.m2 / L.a2, p3: L.m3 / L.a3, ftp: L.ftm / L.fta };
   for (const k of ['a2', 'a3', 'fta', 'reb', 'ast', 'stl', 'blk', 'tov']) liga[k] = L[k] / L.min;
 
@@ -124,26 +129,49 @@ async function main() {
     const e = abrev[norma(c.equipo)] || c.equipo, p = partidos.find((x) => x.local === e || x.visita === e);
     if (p && Math.abs(new Date(p.hora) - c.ini) < 3 * 36e5) (cq[`e-${p.id}-${e}-${c.mercado}-${c.etapa}`] ??= []).push(fila(c));
   }
+  // Quién juega: probabilidad de faltar por juegos seguidos sin jugar, corregida con las cuotas publicadas
+  const rotacion = {};
+  for (const p of partidos) {
+    const conLinea = new Set(cuotas.filter((c) => c.jugador && Math.abs(new Date(p.hora) - c.ini) < 3 * 36e5).map((c) => norma(c.jugador)));
+    const R = [p.local, p.visita].flatMap((e) => X.rotacion(e, dia).map((r) => ({ ...r, eq: e, n: hist.get(r.id).nombre }))), hay = R.filter((r) => conLinea.has(norma(r.n))).length >= 8;
+    for (const r of R) {
+      const linea = conLinea.has(norma(r.n));
+      if (hay && linea) r.p = Math.min(r.p, 0.1); // una casa ya abrió sus líneas: se espera que juegue
+      else if (hay && r.v[0] >= 24 && r.v[1] >= 12) r.p = Math.max(r.p, 0.5); // figura sin líneas cuando los demás sí tienen: en duda
+      const f = new Set(hist.get(r.id).juegos.filter((g) => g.fecha >= inicio && g.eq === r.eq).map((g) => g.fecha));
+      (rotacion[r.eq] ??= []).push({ id: r.id, n: r.n, p: red(r.p, 2), racha: r.racha, sl: hay && !linea ? 1 : 0, v: r.v.map((x) => red(x, 2)), f: [...f] });
+    }
+  }
+  for (const e in rotacion) rotacion[e].sort((a, b) => b.v[0] - a.v[0]);
+  // Oportunidades mientras está en cancha: % de jugadas que termina él, % de rebotes disponibles que toma, % de canastas de compañeros que asiste
+  const oportunidad = (js) => {
+    const s = { m: 0, u: 0, U: 0, r: 0, R: 0, a: 0, A: 0 };
+    for (const j of js) { const t = totEq[j.gid + j.eq], o = totEq[t.rival]; if (!o) continue; const q = j.min / (t.min / 5); s.u += j.fga + 0.44 * j.fta + j.tov; s.U += t.uso * q; s.r += j.reb; s.R += (t.reb + o.reb) * q; s.a += j.ast; s.A += t.fgm * q - j.fgm; }
+    return [s.u / s.U, s.r / s.R, s.a / s.A].map((x) => (Number.isFinite(x) ? red(100 * x, 1) : null));
+  };
   for (const [id, h] of hist) {
     const u = h.juegos[0], p = partidos.find((x) => x.local === u.eq || x.visita === u.eq);
     if (!p || !fechasEq[u.eq].slice(0, 2).includes(u.fecha)) continue; // no jugó en los últimos 2 del equipo
     const pf = M.perfilJugador(h.juegos.slice(0, 82), liga); if (!pf || pf.min < TITULARES_MIN) continue;
     const casa = p.local === u.eq, rival = casa ? p.visita : p.local;
-    const sim = M.simularJugador(pf, {}, semilla(id + p.id));
+    const riv = X.rival(rival, h.pos), base = X.base(id), sem = semilla(id + p.id), aj = C.ajuste(pf.min, C.vacante(rotacion[u.eq] || [], id, base), riv);
+    const sim = M.simularJugador(pf, { minProyectados: aj.min, rival: aj.f }, sem), esta = h.juegos.filter((g) => g.fecha >= inicio);
+    const corto = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, red(v, 4)]));
     const ver = h.juegos.filter((g, n) => n < 20 || g.fecha >= inicio || g.rival === rival);
-    jugadores[id] = { n: h.nombre, eq: u.eq, rival, casa, partido: p.id, min: red(pf.min, 1), j: ver.map((g) => [g.fecha, g.rival, g.casa ? 1 : 0, Math.round(g.min), ...CAMPOS.map((c) => g[c])]) };
+    jugadores[id] = { n: h.nombre, eq: u.eq, rival, casa, partido: p.id, min: red(aj.min, 1), pos: h.pos, pf: { ...pf, tasas: corto(pf.tasas) }, base: corto(base), riv: { liga: corto(riv.liga), pos: corto(riv.pos) }, sem, op: esta.length >= 5 ? [oportunidad(esta), oportunidad(esta.slice(0, 5))] : null, j: ver.map((g) => [g.fecha, g.rival, g.casa ? 1 : 0, Math.round(g.min), ...CAMPOS.map((c) => g[c])]) };
     for (const [k, v] of Object.entries(VALOR)) {
-      const u10 = h.juegos.slice(0, 10).map(v), alt = {}, linea = Math.floor(u10.reduce((a, b) => a + b, 0) / u10.length) + 0.5, ref = M.probabilidades(sim[k], linea).over;
-      for (let x = 0.5; x < 80; x++) { const o = M.calibrar(M.probabilidades(sim[k], x).over, k, ref); if (o < 0.06) break; if (o < 0.94) alt[x] = red(o); }
+      const u10 = h.juegos.slice(0, 10).map(v), linea = Math.floor(u10.reduce((a, b) => a + b, 0) / u10.length) + 0.5, alt = M.tablaMercado(sim[k], k, linea);
       const cs = (porJug[norma(h.nombre)] || []).filter((c) => c.mercado === k && Math.abs(new Date(p.hora) - c.ini) < 3 * 36e5); if (cs.length) { cq[`j-${id}-${k}`] = cs.map(fila); vistos.add(norma(h.nombre)); }
       props.push({ id, m: k, linea, alt });
     }
   }
   const hasta = previos.at(-1).fecha;
-  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, jugadores, props, cq, horaCuotas: cuotas.filter((c) => partidos.some((x) => Math.abs(new Date(x.hora) - c.ini) < 3 * 36e5)).reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
+  const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, rotacion, jugadores, props, cq, horaCuotas: cuotas.filter((c) => partidos.some((x) => Math.abs(new Date(x.hora) - c.ini) < 3 * 36e5)).reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
   if (partidos.length && !props.length) throw new Error('Hay partidos pero ninguna proyección: no se publica');
   fs.mkdirSync(path.join(__dirname, 'web'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, 'web', 'feed.json'), JSON.stringify(out));
+  // El mismo motor en el teléfono, para recalcular cuando la persona marca quién no juega
+  fs.writeFileSync(path.join(__dirname, 'web', 'motor.js'), `window.Motor = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'motor-nba.cjs'), 'utf8')}\nreturn module.exports; })();\n`);
   // Datos de los últimos 40 días para que cada persona califique sus propios picks en su teléfono
   const desde = new Date(+AHORA - 40 * 864e5).toISOString().slice(0, 10), G = {};
   for (const x of cal) if (x.status_type_completed.toLowerCase() === 'true' && diaCR(x.date) >= desde) {
@@ -177,6 +205,7 @@ async function main() {
   // Resumen modelo contra mercado, para vigilar que no se separen
   const dif = []; for (const p of props) for (const [L, , , j, , firme] of cq[`j-${p.id}-${p.m}`] || []) if (firme && p.alt[L] != null) dif.push(p.alt[L] - j);
   if (dif.length) console.log(`Modelo contra mercado en ${dif.length} líneas: diferencia media ${(100 * dif.reduce((a, b) => a + b, 0) / dif.length).toFixed(1)} puntos, absoluta ${(100 * dif.reduce((a, b) => a + Math.abs(b), 0) / dif.length).toFixed(1)}`);
+  const fuera = Object.entries(rotacion).flatMap(([e, a]) => a.filter((r) => r.p >= 0.45 && r.v[0] >= 24).map((r) => `${r.n} (${e}, ${Math.round(100 * r.p)}%)`)); console.log('Posibles bajas importantes:', fuera.join('; ') || 'ninguna');
   console.log(`Jornada ${dia}: ${partidos.length} partidos, ${props.length} proyecciones, datos hasta ${hasta}`);
 }
 main().catch((e) => { console.error(e.message); process.exit(1); });
