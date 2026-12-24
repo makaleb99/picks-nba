@@ -106,7 +106,12 @@ async function main() {
     const gasta = async (...a) => { quedan--; uso[hoy] = (uso[hoy] || 0) + 1; guardar('uso.json', { [hoy]: uso[hoy] }); return pedir(...a); };
     console.log(`Consultas: ${s.request_count} de ${s.request_limit} usadas; faltan ${dias} días; tope de hoy ${porDia}, van ${uso[hoy] || 0}`);
     let mer = leer('mercados.json', null);
-    if ((!mer || AHORA - mer.t > 30 * 24 * H) && quedan > 0) { mer = { t: AHORA, M: mapaMercados(lista(await gasta('/markets', { language: 'en' }))) }; guardar('mercados.json', mer); }
+    if ((!mer?.crudo || AHORA - mer.t > 30 * 24 * H) && quedan > 0) {
+      const crudo = lista(await gasta('/markets', { language: 'en' })).filter((m) => m.sportId === 11).map(({ marketId, sportId, period, marketType, playerProp, handicap, outcomes }) => ({ marketId, sportId, period, marketType, playerProp, handicap, outcomes: (outcomes || []).map((y) => ({ outcomeId: y.outcomeId, outcomeName: y.outcomeName })) }));
+      mer = { t: AHORA, crudo }; guardar('mercados.json', mer);
+      console.log('Props de jugador en la API:', [...new Set(crudo.filter((m) => m.playerProp).map((m) => `${m.marketType}/${m.period}`))].join(' '));
+    }
+    if (mer?.crudo) mer.M = mapaMercados(mer.crudo); // se rehace siempre: cambiar el mapa no cuesta consultas
     let cal = leer('partidos.json', null);
     if ((!cal || AHORA - cal.t > 3 * 24 * H) && quedan > 0) {
       const d = (n) => new Date(AHORA + n * 24 * H).toISOString().slice(0, 10);
