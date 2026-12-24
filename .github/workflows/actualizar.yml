@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node motor-nba.test.cjs && node resultados.test.cjs && node contexto.test.cjs && node aprender.test.cjs && node combinada.test.cjs
+      - run: node motor-nba.test.cjs && node resultados.test.cjs && node contexto.test.cjs && node aprender.test.cjs && node combinada.test.cjs && node rastreo.test.cjs
       - uses: actions/cache/restore@v4
         with:
           path: .cache-cuotas

@@ -11,6 +11,7 @@ const AHORA = process.env.AHORA ? new Date(process.env.AHORA) : new Date();
 const norma = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/-/g, ' ').split(/\s+/).filter((x) => x && !['jr', 'sr', 'ii', 'iii', 'iv'].includes(x)).sort().join(' ');
 const MARGEN_UN_LADO = 1.06; // margen supuesto cuando solo se conoce un lado de la cuota
 const TITULARES_MIN = 18;
+const Ra = require('./rastreo.cjs');
 const CAMPOS = ['pts', 'reb', 'ast', 'stl', 'blk', 'tov', 'fga', 'fgm', 'tpa', 'tpm', 'fta', 'ftm'];
 
 function leerCsv(t) {
@@ -155,6 +156,7 @@ async function main() {
     for (const j of js) { const t = totEq[j.gid + j.eq], o = totEq[t.rival]; if (!o) continue; const q = j.min / (t.min / 5); s.u += j.fga + 0.44 * j.fta + j.tov; s.U += t.uso * q; s.r += j.reb; s.R += (t.reb + o.reb) * q; s.a += j.ast; s.A += t.fgm * q - j.fgm; }
     return [s.u / s.U, s.r / s.R, s.a / s.A].map((x) => (Number.isFinite(x) ? red(100 * x, 1) : null));
   };
+  const pot = process.env.HASTA ? null : await Ra.actualizar(temporada); // rebotes y asistencias potenciales: van al final de cada juego
   for (const [id, h] of hist) {
     const u = h.juegos[0], p = partidos.find((x) => x.local === u.eq || x.visita === u.eq);
     if (!p || !fechasEq[u.eq].slice(0, 2).includes(u.fecha)) continue; // no jugó en los últimos 2 del equipo
@@ -164,7 +166,7 @@ async function main() {
     const sim = M.simularJugador(pf, { minProyectados: aj.min, rival: aj.f }, sem), esta = h.juegos.filter((g) => g.fecha >= inicio);
     const corto = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, red(v, 4)]));
     const ver = h.juegos.filter((g, n) => n < 20 || g.fecha >= inicio || g.rival === rival);
-    jugadores[id] = { n: h.nombre, eq: u.eq, rival, casa, partido: p.id, fuera: (rotacion[u.eq] || []).some((r) => r.id === id && r.p >= 0.9) ? 1 : 0, min: red(aj.min, 1), pos: h.pos, pf: { ...pf, tasas: corto(pf.tasas) }, base: corto(base), riv: { liga: corto(riv.liga), pos: corto(riv.pos) }, sem, op: esta.length >= 5 ? [oportunidad(esta), oportunidad(esta.slice(0, 5))] : null, j: ver.map((g) => [g.fecha, g.rival, g.casa ? 1 : 0, Math.round(g.min), ...CAMPOS.map((c) => g[c])]) };
+    jugadores[id] = { n: h.nombre, eq: u.eq, rival, casa, partido: p.id, fuera: (rotacion[u.eq] || []).some((r) => r.id === id && r.p >= 0.9) ? 1 : 0, min: red(aj.min, 1), pos: h.pos, pf: { ...pf, tasas: corto(pf.tasas) }, base: corto(base), riv: { liga: corto(riv.liga), pos: corto(riv.pos) }, sem, op: esta.length >= 5 ? [oportunidad(esta), oportunidad(esta.slice(0, 5))] : null, j: ver.map((g) => [g.fecha, g.rival, g.casa ? 1 : 0, Math.round(g.min), ...CAMPOS.map((c) => g[c]), ...(g.fecha >= inicio ? Ra.de(pot, g.fecha, g.eq, h.nombre) : [null, null])]) };
     for (const [k, v] of Object.entries(VALOR)) {
       const u10 = h.juegos.slice(0, 10).map(v), linea = Math.floor(u10.reduce((a, b) => a + b, 0) / u10.length) + 0.5, alt = M.tablaMercado(sim[k], k, linea);
       const cs = (porJug[norma(h.nombre)] || []).filter((c) => c.mercado === k && Math.abs(new Date(p.hora) - c.ini) < 3 * 36e5); if (cs.length) { cq[`j-${id}-${k}`] = cs.map(fila); vistos.add(norma(h.nombre)); }
