@@ -70,4 +70,15 @@ function calificar(h, valor, ahora) {
   }
   return h;
 }
-module.exports = { elegir, registrar, calificar };
+// Igual que calificar, pero marca prov para que el dato oficial lo confirme o corrija
+function provisional(h, valor) {
+  let n = 0;
+  for (const c of h) {
+    if (c.res && !c.prov) continue;
+    const v = valor(c); if (v == null) continue;
+    if (v === 'fuera') { c.res = 'd'; c.v = null; } else if (Number.isFinite(v)) { c.v = v; c.res = v === c.L ? 'd' : (c.l === 'o' ? v > c.L : v < c.L) ? 'g' : 'p'; } else continue;
+    c.prov = true; n++;
+  }
+  return n;
+}
+module.exports = { provisional, elegir, registrar, calificar };

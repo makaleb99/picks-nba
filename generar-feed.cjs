@@ -11,7 +11,7 @@ const AHORA = process.env.AHORA ? new Date(process.env.AHORA) : new Date();
 const norma = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/-/g, ' ').split(/\s+/).filter((x) => x && !['jr', 'sr', 'ii', 'iii', 'iv'].includes(x)).sort().join(' ');
 const MARGEN_UN_LADO = 1.06; // margen supuesto cuando solo se conoce un lado de la cuota
 const TITULARES_MIN = 18;
-const Ra = require('./rastreo.cjs');
+const Ra = require('./rastreo.cjs'), Ma = require('./web/marcador.js');
 const CAMPOS = ['pts', 'reb', 'ast', 'stl', 'blk', 'tov', 'fga', 'fgm', 'tpa', 'tpm', 'fta', 'ftm'];
 
 function leerCsv(t) {
@@ -206,6 +206,9 @@ async function main() {
       return c.casa ? t(mk[0]) - t(mk[1]) : t(mk[1]) - t(mk[0]);
     };
     R.calificar(H, valor, +AHORA);
+    // Partidos ya terminados sin dato oficial: resultado provisional de ESPN, que la próxima corrida confirma
+    const prov = {}; if (!process.env.HASTA) await Promise.all([...new Set(H.filter((c) => (!c.res || c.prov) && +AHORA - new Date(c.ini) > 2 * 36e5).map((c) => c.partido))].map(async (id) => { prov[id] = await Ma.descargar(id, CAMPOS); }));
+    const np = R.provisional(H, (c) => (prov[c.partido] ? Ma.valor(c, prov[c.partido], CAMPOS) : null)); if (np) { const h = H.filter((c) => c.prov), g = h.filter((c) => c.res === 'g'), pe = h.filter((c) => c.res === 'p'); console.log(`Provisionales de ESPN: ${g.length} ganados, ${pe.length} perdidos, ${h.length - g.length - pe.length} devueltos, neto ${(g.reduce((a, c) => a + c.q - 1, 0) - pe.length).toFixed(2)} unidades`); }
     A.calificar(seg, valor, +AHORA); console.log(A.resumen());
     H.sort((a, b) => a.ini.localeCompare(b.ini) || b.ev - a.ev);
     fs.mkdirSync(path.dirname(HF), { recursive: true }); fs.writeFileSync(HF, '[\n' + H.map((c) => JSON.stringify(c)).join(',\n') + '\n]\n');
