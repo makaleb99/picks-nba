@@ -190,6 +190,12 @@ async function main() {
   for (const r of jug) if (G[r.game_id] && +r.minutes > 0) G[r.game_id][2][r.athlete_id] = CAMPOS.map((c) => +r[COL[c]]);
   for (const id in G) if (!Object.keys(G[id][2]).length) delete G[id]; // aún sin datos de jugadores
   fs.writeFileSync(path.join(__dirname, 'web', 'cajas.json'), JSON.stringify({ campos: CAMPOS, g: G }));
+  // Partidos de los últimos 40 días y de la jornada (también los ya empezados) para anotar picks a mano: {id: [hora, local, visita, jugadores local, jugadores visita]}
+  const RG = { p: {}, j: {} }, hoyCR = diaCR(AHORA), finR = dia && dia > hoyCR ? dia : hoyCR;
+  for (const x of cal) { const f = diaCR(x.date); if (f >= desde && f <= finR && PE[x.home_abbreviation] && PE[x.away_abbreviation]) RG.p[x.game_id] = [new Date(x.date).toISOString(), x.home_abbreviation, x.away_abbreviation, [], []]; }
+  for (const r of jug) if (RG.p[r.game_id] && +r.minutes > 0) RG.p[r.game_id][r.home_away === 'home' ? 3 : 4].push(r.athlete_id);
+  for (const [id, h] of hist) if (h.juegos[0].fecha >= inicio) RG.j[id] = [h.nombre, h.juegos[0].eq];
+  fs.writeFileSync(path.join(__dirname, 'web', 'registro.json'), JSON.stringify(RG));
 
   // Registro de picks y resultados. Si falla, la app se publica igual
   try {
