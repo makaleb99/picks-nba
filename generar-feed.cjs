@@ -11,6 +11,7 @@ const AHORA = process.env.AHORA ? new Date(process.env.AHORA) : new Date();
 const norma = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/-/g, ' ').split(/\s+/).filter((x) => x && !['jr', 'sr', 'ii', 'iii', 'iv'].includes(x)).sort().join(' ');
 const MARGEN_UN_LADO = 1.06; // margen supuesto cuando solo se conoce un lado de la cuota
 const TITULARES_MIN = 18;
+const { conservar } = require('./conservar.cjs');
 const Ra = require('./rastreo.cjs'), Ma = require('./web/marcador.js');
 const CAMPOS = ['pts', 'reb', 'ast', 'stl', 'blk', 'tov', 'fga', 'fgm', 'tpa', 'tpm', 'fta', 'ftm'];
 
@@ -47,6 +48,13 @@ const VALOR = {
   ra: (j) => j.reb + j.ast, sb: (j) => j.stl + j.blk,
 };
 
+// Lo último publicado, más las copias que se indiquen en PREVIO (rutas separadas por coma)
+async function feedsPrevios() {
+  const a = [];
+  if (process.env.FEED_PUBLICADO) try { const r = await fetch(process.env.FEED_PUBLICADO + '?' + Date.now(), { signal: AbortSignal.timeout(30000) }); if (r.ok) a.push(await r.json()); else console.log('Sin feed publicado:', r.status); } catch (e) { console.log('Sin feed publicado:', e.message); }
+  for (const f of (process.env.PREVIO || '').split(',').filter(Boolean)) try { a.push(JSON.parse(fs.readFileSync(f, 'utf8'))); } catch (e) { console.log('Sin copia previa:', e.message); }
+  return a;
+}
 async function main() {
   const temporada = +diaCR(AHORA).slice(0, 4) + (+diaCR(AHORA).slice(5, 7) >= 9 ? 1 : 0), anios = [temporada - 1, temporada];
   const jug = [], eq = [];
@@ -177,7 +185,9 @@ async function main() {
   const out = { generado: AHORA.toISOString(), datosHasta: hasta, dia, pesoModelo: w, margenUnLado: MARGEN_UN_LADO, inicio, campos: CAMPOS, partidos, equipos: Object.fromEntries(Object.entries(equipos).filter(([e]) => rivalDe[e]).map(([e, a]) => [e, a.filter((g, i) => i < 20 || g[0] >= inicio || g[1] === rivalDe[e])])), permite, eqs, rotacion, lesiones: !!les, jugadores, props, cq, horaCuotas: cuotas.filter((c) => partidos.some((x) => Math.abs(new Date(x.hora) - c.ini) < 3 * 36e5)).reduce((a, c) => (c.hora > a ? c.hora : a), '') || null };
   if (partidos.length && !props.length) throw new Error('Hay partidos pero ninguna proyección: no se publica');
   fs.mkdirSync(path.join(__dirname, 'web'), { recursive: true });
-  fs.writeFileSync(path.join(__dirname, 'web', 'feed.json'), JSON.stringify(out));
+  let pub = out; if (!process.env.HASTA) try { pub = conservar(out, await feedsPrevios(), +AHORA, diaCR(AHORA)); } catch (e) { console.log('Sin conservar partidos empezados:', e.message); }
+  console.log(`En la app: ${pub.partidos.length} partidos del ${pub.dia}, ${pub.partidos.filter((g) => new Date(g.hora) <= AHORA).length} ya empezados`);
+  fs.writeFileSync(path.join(__dirname, 'web', 'feed.json'), JSON.stringify(pub));
   // El mismo motor en el teléfono, para recalcular cuando la persona marca quién no juega
   fs.writeFileSync(path.join(__dirname, 'web', 'motor.js'), `window.Motor = (() => { const module = {};\n${fs.readFileSync(path.join(__dirname, 'motor-nba.cjs'), 'utf8')}\nreturn module.exports; })();\nwindow.Partido = (() => { const module = {}, require = () => window.Motor;\n${fs.readFileSync(path.join(__dirname, 'simulador-partido.cjs'), 'utf8')}\nreturn module.exports; })();\n`);
   // Datos de los últimos 40 días para que cada persona califique sus propios picks en su teléfono
